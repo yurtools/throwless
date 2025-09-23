@@ -15,7 +15,7 @@ public class ThrowlessRunnableTest {
     @Test
     void genericHandleAndSwallowUnchecked() {
          Runnable r = runnable(() -> { throw new RuntimeException("boom"); })
-            .handle(t -> {}) // generic handler
+            .onException(t -> {}) // generic handler
             .swallow(RuntimeException.class)
             .build();
 
@@ -36,7 +36,7 @@ public class ThrowlessRunnableTest {
 
         Runnable r = runnable(() -> { throw new IllegalStateException("ise"); })
             .execute(t -> events.add("execute"))
-            .handle(IllegalStateException.class, ex -> events.add("typed-ise"))
+            .onException(IllegalStateException.class, ex -> events.add("typed-ise"))
             .build();
 
         r.run();

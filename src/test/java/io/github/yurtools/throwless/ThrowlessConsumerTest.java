@@ -21,8 +21,8 @@ public class ThrowlessConsumerTest {
         AtomicReference<String> seen = new AtomicReference<>();
 
          Consumer<String> c = consumer((String s) -> { throw new FileNotFoundException("missing"); })
-            .handle(FileNotFoundException.class, ex -> seen.set("fnf"))
-            .handle(IOException.class, ex -> seen.set("io"))
+            .onException(FileNotFoundException.class, ex -> seen.set("fnf"))
+            .onException(IOException.class, ex -> seen.set("io"))
             .swallow(FileNotFoundException.class) // swallow only fnf
             .build();
 
@@ -35,7 +35,7 @@ public class ThrowlessConsumerTest {
     void genericHandlerWhenNoTyped() {
         AtomicReference<String> seen = new AtomicReference<>();
         Consumer<String> c = consumer((String s) -> { throw new IllegalArgumentException("oops"); })
-            .handle(t -> seen.set("gen"))
+            .onException(t -> seen.set("gen"))
             .build();
 
         Assertions.assertDoesNotThrow(() -> {
@@ -72,7 +72,7 @@ public class ThrowlessConsumerTest {
                 if ("io".equals(o)) throw new IOException("io");
                 else throw new IllegalArgumentException("iae");
             })
-            .handle(t -> seen.set("typed-vararg"), IOException.class, IllegalArgumentException.class)
+            .onException(t -> seen.set("typed-vararg"), IOException.class, IllegalArgumentException.class)
             .swallow(IOException.class, IllegalArgumentException.class)
             .build();
 
@@ -113,8 +113,8 @@ public class ThrowlessConsumerTest {
 
         Consumer<String> c = consumer((String s) -> { throw new IllegalArgumentException("bad input"); })
             .execute(t -> events.add("execute"))
-            .handle(IllegalArgumentException.class, ex -> events.add("typed-iae"))
-            .handle(t -> events.add("generic"))
+            .onException(IllegalArgumentException.class, ex -> events.add("typed-iae"))
+            .onException(t -> events.add("generic"))
             .build();
 
         Assertions.assertDoesNotThrow(() -> c.accept("x"));

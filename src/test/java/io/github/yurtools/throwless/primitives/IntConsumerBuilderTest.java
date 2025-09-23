@@ -18,8 +18,8 @@ public class IntConsumerBuilderTest {
         AtomicReference<String> seen = new AtomicReference<>();
 
         IntConsumer c = new IntConsumerBuilder(v -> { throw new java.io.FileNotFoundException("fnf"); })
-            .handle(java.io.FileNotFoundException.class, ex -> seen.set("fnf"))
-            .handle(java.io.IOException.class, ex -> seen.set("io"))
+            .onException(java.io.FileNotFoundException.class, ex -> seen.set("fnf"))
+            .onException(java.io.IOException.class, ex -> seen.set("io"))
             .swallow(java.io.FileNotFoundException.class) // swallow only FNF
             .build();
 
@@ -53,7 +53,7 @@ public class IntConsumerBuilderTest {
 
         IntConsumer c = new IntConsumerBuilder(v -> { throw new RuntimeException("error: " + v); })
             .execute(t -> events.add("execute"))
-            .handle(t -> events.add("handle"))
+            .onException(t -> events.add("handle"))
             .build();
 
         Assertions.assertDoesNotThrow(() -> c.accept(42));

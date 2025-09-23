@@ -21,7 +21,7 @@ public class ObjConsumersBuildersTest {
     void objIntTypedHandleAndSwallow() {
         AtomicReference<String> seen = new AtomicReference<>();
         ObjIntConsumer<String> c = new ObjIntConsumerBuilder<String>((s, v) -> { throw new java.lang.IllegalArgumentException("iae"); })
-            .handle(IllegalArgumentException.class, ex -> seen.set("iae"))
+            .onException(IllegalArgumentException.class, ex -> seen.set("iae"))
             .swallow(IllegalArgumentException.class)
             .build();
 
@@ -32,7 +32,7 @@ public class ObjConsumersBuildersTest {
     @Test
     void objLongGenericHandlerWhenNoTyped() {
         ObjLongConsumer<String> c = new ObjLongConsumerBuilder<String>((s, v) -> { throw new RuntimeException("oops"); })
-            .handle(t -> {})
+            .onException(t -> {})
             .build();
 
         Assertions.assertDoesNotThrow(() -> c.accept("x", 2L));
@@ -56,7 +56,7 @@ public class ObjConsumersBuildersTest {
             throw new NumberFormatException("bad number: " + s + "," + v); 
         })
         .execute(t -> events.add("execute"))
-        .handle(NumberFormatException.class, ex -> events.add("handle-nfe"))
+        .onException(NumberFormatException.class, ex -> events.add("handle-nfe"))
         .build();
 
         Assertions.assertDoesNotThrow(() -> c.accept("abc", 42));

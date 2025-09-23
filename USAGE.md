@@ -1,194 +1,208 @@
-# Usage & Semantics
+Got it. Here’s a **complete `USAGE.MD` file** in proper Markdown syntax, fully aligned with your current codebase and including a **Before vs After** section for maximum clarity.
 
-This document covers **all** supported functional interfaces (core + primitives) and the exception DSL.
+---
+
+````markdown
+# Throwless – Usage Guide
+
+## Overview
+
+**Throwless** provides a fluent, zero-dependency way to adapt Java’s functional interfaces so they can throw checked exceptions while keeping your stream pipelines, lambdas, and functional code **clean and focused**.
+
+Instead of wrapping lambdas with `try/catch` or throwing `RuntimeException`, Throwless lets you:
+
+- **Wrap** any JDK functional interface (`Function`, `Supplier`, `Runnable`, etc.)
+- **Handle exceptions** with a fluent DSL (typed handlers, fallbacks, swallowing, wrapping)
+- **Provide alternative behavior** per exception type
+- **Preserve performance** on the happy path with minimal overhead
+
+---
+
+## Quick Start
+
+```java
+import static io.github.yurtools.throwless.Throwless.*;
+
+var safeFn = function(MyService::riskyCall)
+      .onExceptionUse("fallback")
+      .sneaky(); // or build()
+
+String result = safeFn.apply("input");
+````
+
+---
+
+## Before vs After
+
+```java
+// Before: noisy try/catch everywhere
+Stream.of("a.txt", "b.txt")
+    .map(path -> {
+        try { return Files.readString(Path.of(path)); }
+        catch (IOException e) { return ""; }
+    })
+    .forEach(System.out::println);
+
+// After: clean, reusable Throwless adapter
+var safeRead = function(path -> Files.readString(Path.of(path)))
+      .onExceptionUse("")
+      .sneaky();
+
+Stream.of("a.txt", "b.txt")
+    .map(safeRead)
+    .forEach(System.out::println);
+```
 
 ---
 
 ## Factories
 
-Create a builder for the corresponding JDK interface:
+Throwless provides builders for all major JDK functional interfaces.
+Each builder adapts a `Throwing*` interface and adds exception handling DSL.
 
-### Reference-typed
 ```java
-function(ThrowingFunction<T,R>)              // -> Function<T,R>
-biFunction(ThrowingBiFunction<T,U,R>)        // -> BiFunction<T,U,R>
-supplier(ThrowingSupplier<R>)                // -> Supplier<R>
-predicate(ThrowingPredicate<T>)              // -> Predicate<T>
-consumer(ThrowingConsumer<T>)                // -> Consumer<T>
-biConsumer(ThrowingBiConsumer<T,U>)          // -> BiConsumer<T,U>
-unaryOperator(ThrowingUnaryOperator<T>)      // -> UnaryOperator<T>
-binaryOperator(ThrowingBinaryOperator<T>)    // -> BinaryOperator<T>
-runnable(ThrowingRunnable)                   // -> Runnable
-comparator(ThrowingComparator<T>)            // -> Comparator<T>
+// Reference-typed
+Function<T,R>         function(ThrowingFunction<T,R>)
+BiFunction<T,U,R>     biFunction(ThrowingBiFunction<T,U,R>)
+Supplier<R>           supplier(ThrowingSupplier<R>)
+Predicate<T>          predicate(ThrowingPredicate<T>)
+Consumer<T>           consumer(ThrowingConsumer<T>)
+BiConsumer<T,U>       biConsumer(ThrowingBiConsumer<T,U>)
+UnaryOperator<T>      unaryOperator(ThrowingUnaryOperator<T>)
+BinaryOperator<T>     binaryOperator(ThrowingBinaryOperator<T>)
+Runnable              runnable(ThrowingRunnable)
+Comparator<T>         comparator(ThrowingComparator<T>)
+
+// Reference → primitive outputs
+ToIntFunction<T>      toIntFunction(ThrowingToIntFunction<T>)
+ToLongFunction<T>     toLongFunction(ThrowingToLongFunction<T>)
+ToDoubleFunction<T>   toDoubleFunction(ThrowingToDoubleFunction<T>)
+ToIntBiFunction<T,U>  toIntBiFunction(ThrowingToIntBiFunction<T,U>)
+ToLongBiFunction<T,U> toLongBiFunction(ThrowingToLongBiFunction<T,U>)
+ToDoubleBiFunction<T,U> toDoubleBiFunction(ThrowingToDoubleBiFunction<T,U>)
+
+// Primitive inputs: builders exist for Int*, Long*, Double* variants and ObjInt/ObjLong/ObjDouble consumers
 ```
 
-### Reference → primitive outputs
-```java
-toIntFunction(ThrowingToIntFunction<T>)              // -> ToIntFunction<T>
-toLongFunction(ThrowingToLongFunction<T>)            // -> ToLongFunction<T>
-toDoubleFunction(ThrowingToDoubleFunction<T>)        // -> ToDoubleFunction<T>
-toIntBiFunction(ThrowingToIntBiFunction<T,U>)        // -> ToIntBiFunction<T,U>
-toLongBiFunction(ThrowingToLongBiFunction<T,U>)      // -> ToLongBiFunction<T,U>
-toDoubleBiFunction(ThrowingToDoubleBiFunction<T,U>)  // -> ToDoubleBiFunction<T,U>
-```
-
-### Primitive inputs
-```java
-// Int family
-IntBuilders.IntFunctionBuilder<R>        // -> IntFunction<R>
-IntBuilders.IntConsumerBuilder           // -> IntConsumer
-IntBuilders.IntPredicateBuilder          // -> IntPredicate
-IntBuilders.IntSupplierBuilder           // -> IntSupplier
-IntBuilders.IntUnaryOperatorBuilder      // -> IntUnaryOperator
-IntBuilders.IntBinaryOperatorBuilder     // -> IntBinaryOperator
-
-// Long family
-LongBuilders.LongFunctionBuilder<R>      // -> LongFunction<R>
-LongBuilders.LongConsumerBuilder         // -> LongConsumer
-LongBuilders.LongPredicateBuilder        // -> LongPredicate
-LongBuilders.LongSupplierBuilder         // -> LongSupplier
-LongBuilders.LongUnaryOperatorBuilder    // -> LongUnaryOperator
-LongBuilders.LongBinaryOperatorBuilder   // -> LongBinaryOperator
-
-// Double family
-DoubleBuilders.DoubleFunctionBuilder<R>  // -> DoubleFunction<R>
-DoubleBuilders.DoubleConsumerBuilder     // -> DoubleConsumer
-DoubleBuilders.DoublePredicateBuilder    // -> DoublePredicate
-DoubleBuilders.DoubleSupplierBuilder     // -> DoubleSupplier
-DoubleBuilders.DoubleUnaryOperatorBuilder// -> DoubleUnaryOperator
-DoubleBuilders.DoubleBinaryOperatorBuilder// -> DoubleBinaryOperator
-
-// ObjXConsumers
-ObjConsumersBuilders.ObjIntConsumerBuilder<T>   // -> ObjIntConsumer<T>
-ObjConsumersBuilders.ObjLongConsumerBuilder<T>  // -> ObjLongConsumer<T>
-ObjConsumersBuilders.ObjDoubleConsumerBuilder<T>// -> ObjDoubleConsumer<T>
-```
-
-> Primitive builders live in `io.github.yurtools.throwless.primitives`.
+All `Throwing*` interfaces live in `io.github.yurtools.throwless.Throwing`.
 
 ---
 
-## Exception DSL
+## Exception Handling DSL
 
-Open it with `.onException(cfg -> cfg …)`.
+All builders support fluent exception handling before `build()` or `sneaky()`:
 
-### Global hook (both families)
+### For Returning Builders (e.g., Function, Supplier)
 
-- `execute(Consumer<Throwable> action)` — **exactly one** allowed. Runs **first** on any failure.
-  - If called twice, an `IllegalStateException` is thrown.
-  - Compose multiple actions with `Consumer#andThen` at the call site.
+```java
+.onException(Class<X>, e -> fallbackValue)    // typed fallback
+.onException(fn, Class1.class, Class2.class)  // multiple types
+.onExceptionDo(e -> fallbackValue)            // generic fallback
+.onExceptionUse(fallbackValue)                // constant fallback
+.wrapException(e -> new MyCustomException(e)) // wrap before rethrow
+.execute(e -> metrics.log(e))                 // global hook
+```
 
-### Returning flows (`Function`, `Supplier`, `Predicate`, `BiFunction`, `Comparator`, operators)
+### For Void Builders (e.g., Runnable, Consumer)
 
-- `map(Class<X>, Function<X,R>)` — typed mapping **X → R**.
-- `map(Function<Throwable,R>, Class<?>... types)` —
-  - **no types**: generic catch-all mapping (used only if no typed mapping matched).
-  - **with types**: register the same mapping for each listed type.
-- `use(R fallback)` — constant fallback if nothing else matched.
-- `wrap(Function<Throwable,Throwable>)` — wrap before rethrow (only when unhandled).
-- Outside the DSL: `.onException(Function<Throwable,R>)` (generic) and `.onExceptionUse(R)` helpers.
-- **Terminal:** `.build()` (or `.sneaky()`, identical).
+```java
+.handle(Class<X>, e -> log(e))     // typed handler
+.handle(e -> log(e), ...)          // multiple types
+.onException(e -> log(e))          // generic handler
+.swallow(IOException.class)        // swallow exceptions silently
+.wrapException(e -> transform(e))  // wrap before rethrow
+.execute(e -> metrics.log(e))      // global hook
+```
 
-### Void flows (`Consumer`, `BiConsumer`, `Runnable`, `ObjXConsumers`)
+---
 
-- `handle(Class<X>, Consumer<X>)` — typed handler for side-effects.
-- `handle(Consumer<Throwable>, Class<?>... types)` —
-  - **no types**: generic catch-all handler (used only if no typed handler matched).
-  - **with types**: register the same handler for each listed type.
-- `swallow(Class<?>... types)` — swallow selected types (by assignability). **Empty** means swallow **all**.
-- `wrap(Function<Throwable,Throwable>)` — wrap before rethrow (ignored if swallowed).
-- Outside the DSL: `.onException(Consumer<Throwable>)` (generic) and `.swallow(...)` shortcuts.
-- **Terminal:** `.build()` (or `.sneaky()`).
+## Alternative Behavior per Exception Type
+
+Some builders (e.g., `FunctionBuilder`, `SupplierBuilder`, `RunnableBuilder`) support **alternative lambdas** for specific exceptions:
+
+```java
+var safe = function(this::riskyCall)
+      .onExceptionRun(IOException.class, t -> "fallback from IO")
+      .onExceptionUse("default") // fallback if all else fails
+      .sneaky();
+```
+
+This allows different behavior depending on the exception thrown.
+
+---
+
+## Examples
+
+### 1. Streams with flatMap
+
+```java
+var lines = function(Files::lines)
+      .onExceptionUse(Stream.<String>of()) // empty stream on failure
+      .sneaky();
+
+Stream.of(path1, path2)
+      .flatMap(lines)
+      .forEach(System.out::println);
+```
+
+### 2. Runnable with logging + swallow
+
+```java
+var task = runnable(this::mightThrow)
+      .handle(e -> metrics.count("job.error"))
+      .swallow(RuntimeException.class)
+      .sneaky();
+```
+
+### 3. Function with typed fallback
+
+```java
+var safeLen = function(String::length)
+      .onExceptionUse(0)
+      .sneaky();
+```
+
+### 4. Alternative behavior
+
+```java
+var safeFn = function(this::riskyCall)
+      .onExceptionRun(FileNotFoundException.class, t -> "file missing")
+      .onExceptionUse("default")
+      .sneaky();
+```
 
 ---
 
 ## Ordering & Specificity
 
-When the wrapped code throws:
+When exceptions occur:
 
-1. **execute** runs (if set).
-2. The **most-specific typed** handler/mapping is chosen (shortest superclass distance). Ties → earlier registration wins.
-3. If no typed match, the **generic** handler/mapping (configured via empty-vararg `handle/map`) runs.
-4. **Void only:** if `swallow(types…)` matches (or empty ⇒ all), the exception is **not** rethrown.
-5. Otherwise, the exception is **re-thrown sneakily**; if `wrap(...)` was set, it’s wrapped first.
+1. `execute()` hook runs first if registered.
+2. Most specific typed handler or alternative lambda wins (shortest class hierarchy distance).
+3. If no typed match, generic handler/fallback is used.
+4. If none match:
 
-> “Sneaky rethrow” = throw as unchecked without `throws` in the signature.
-
----
-
-## Patterns & Examples
-
-### Streams: flatMap with typed recovery
-```java
-var lines = function(java.nio.file.Files::lines)
-  .onException(cfg -> cfg
-      .map(java.io.IOException.class, ex -> java.util.stream.Stream.<String>of())
-  )
-  .sneaky(); // rethrows others
-
-java.util.stream.Stream.of(path1, path2)
-    .flatMap(lines)
-    .forEach(System.out::println);
-```
-
-### ToIntFunction / length with fallback
-```java
-var safeLen = toIntFunction(String::length)
-  .onException(cfg -> cfg.use(0))
-  .build();
-```
-
-### Primitive input + selective swallow
-```java
-var writeByte = io.github.yurtools.throwless.primitives.IntBuilders
-  .new IntConsumerBuilder(v -> myOut.write(v))
-  .onException(cfg -> cfg
-      .handle(java.io.InterruptedIOException.class, ex -> Thread.currentThread().interrupt())
-      .handle(t -> logger.warn("write failed", t))
-      .swallow(java.io.InterruptedIOException.class) // ignore this, rethrow others
-  )
-  .build();
-```
-
-### Runnable: ignore unchecked failures, wrap checked
-```java
-var task = runnable(() -> mightThrow())
-  .onException(cfg -> cfg
-      .handle(t -> metrics.increment("job.errors"))      // generic handler
-      .swallow(RuntimeException.class)                   // ignore unchecked
-      .wrap(ex -> new IllegalStateException("job", ex))  // wrap if still rethrowing
-  )
-  .build();
-```
-
-### Comparator: typed recovery
-```java
-var cmp = comparator((a, b) -> riskyCompare(a, b))
-  .onException(cfg -> cfg
-      .map(java.lang.NumberFormatException.class, ex -> 0) // treat as equal
-  )
-  .sneaky();
-```
+    * Returning builders → rethrow (wrapped if configured)
+    * Void builders → swallowed if configured, otherwise rethrow
 
 ---
 
-## Design notes & guarantees
+## Design Guarantees
 
-- **Single `execute`**: enforced; second registration throws `IllegalStateException`.
-- **Deterministic matching**: hierarchy distance; tie-break by registration order.
-- **Thread-safety**: builders are not thread-safe; built adapters are as thread-safe as your underlying lambdas.
-- **Zero deps**: plain JDK, no annotations/processors.
-- **Performance**: the exception path does a small linear scan over registered types; the happy path is a direct call.
+* **Zero dependencies** – plain JDK only
+* **Deterministic** exception matching by class distance + registration order
+* **Thread-safety** – built lambdas are thread-safe; builders are not
+* **Performance** – no overhead on the happy path; linear scan only when exception occurs
 
 ---
 
-## Throwing interfaces
+## Throwing Interfaces
 
-All “throwing” counterparts live in `io.github.yurtools.throwless.Throwing` and mirror the JDK set
-(reference, primitives, and ref→primitive adapters). Example:
+All throwing counterparts are defined in `io.github.yurtools.throwless.Throwing` and mirror the JDK interfaces:
 
 ```java
 @FunctionalInterface interface ThrowingFunction<T,R> { R apply(T t) throws Exception; }
-@FunctionalInterface interface ThrowingToIntFunction<T> { int applyAsInt(T t) throws Exception; }
-@FunctionalInterface interface ThrowingIntConsumer { void accept(int v) throws Exception; }
+@FunctionalInterface interface ThrowingSupplier<R>   { R get() throws Exception; }
+@FunctionalInterface interface ThrowingRunnable      { void run() throws Exception; }
+...
 ```

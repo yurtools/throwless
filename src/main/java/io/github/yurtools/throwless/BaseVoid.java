@@ -11,12 +11,12 @@ public abstract class BaseVoid<SELF extends BaseVoid<SELF>> extends BasePolicy<B
         setExecute(action); return self();
     }
 
-    public final <X extends Throwable> SELF handle(Class<X> type, Consumer<? super X> handler) {
+    public final <X extends Throwable> SELF onException(Class<X> type, Consumer<? super X> handler) {
         addTyped(type, t -> { handler.accept(type.cast(t)); return Unit.INSTANCE; }); return self();
     }
 
     @SafeVarargs
-    public final SELF handle(Consumer<? super Throwable> action, Class<? extends Throwable>... types) {
+    public final SELF onException(Consumer<? super Throwable> action, Class<? extends Throwable>... types) {
         if (types == null || types.length == 0) setGeneric(t -> { action.accept(t); return Unit.INSTANCE; });
         else for (Class<? extends Throwable> c : types) addTyped(c, t -> { action.accept(t); return Unit.INSTANCE; });
         return self();
