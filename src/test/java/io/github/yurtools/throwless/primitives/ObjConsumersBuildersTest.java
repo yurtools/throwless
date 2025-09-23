@@ -3,6 +3,8 @@ package io.github.yurtools.throwless.primitives;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.ObjIntConsumer;
 import java.util.function.ObjLongConsumer;
@@ -18,10 +20,8 @@ public class ObjConsumersBuildersTest {
     void objIntTypedHandleAndSwallow() {
         AtomicReference<String> seen = new AtomicReference<String>();
         ObjIntConsumer<String> c = new ObjIntConsumerBuilder<String>((s, v) -> { throw new java.lang.IllegalArgumentException("iae"); })
-            .onExceptionDo(cfg -> cfg
-                .handle(IllegalArgumentException.class, ex -> seen.set("iae"))
-                .swallow(IllegalArgumentException.class)
-            )
+            .handle(IllegalArgumentException.class, ex -> seen.set("iae"))
+            .swallow(IllegalArgumentException.class)
             .build();
 
         Assertions.assertDoesNotThrow(() -> c.accept("x", 1));
@@ -31,7 +31,7 @@ public class ObjConsumersBuildersTest {
     @Test
     void objLongGenericHandlerWhenNoTyped() {
         ObjLongConsumer<String> c = new ObjLongConsumerBuilder<String>((s, v) -> { throw new RuntimeException("oops"); })
-            .onExceptionDo(cfg -> cfg.handle(t -> {}))
+            .handle(t -> {})
             .build();
 
         Assertions.assertDoesNotThrow(() -> c.accept("x", 2L));
@@ -40,11 +40,25 @@ public class ObjConsumersBuildersTest {
     @Test
     void objDoubleWrapBeforeRethrow() {
         ObjDoubleConsumer<String> c = new ObjDoubleConsumerBuilder<String>((s, v) -> { throw new java.io.EOFException("eof"); })
-            .onExceptionDo(cfg -> cfg.wrap(ex -> new IllegalStateException("wrapped", ex)))
+            .wrapException(ex -> new IllegalStateException("wrapped", ex))
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> c.accept("x", 2.0));
         Assertions.assertTrue(ex.getCause() instanceof java.io.EOFException);
         Assertions.assertEquals("wrapped", ex.getMessage());
+    }
+
+    @Test
+    void objIntExecuteAndHandle() {
+        ArrayList<String> events = new ArrayList<>();
+        ObjIntConsumer<String> c = new ObjIntConsumerBuilder<String>((s, v) -> { 
+            throw new NumberFormatException("bad number: " + s + "," + v); 
+        })
+        .execute(t -> events.add("execute"))
+        .handle(NumberFormatException.class, ex -> events.add("handle-nfe"))
+        .build();
+
+        Assertions.assertDoesNotThrow(() -> c.accept("abc", 42));
+        Assertions.assertEquals(Arrays.asList("execute", "handle-nfe"), events);
     }
 }

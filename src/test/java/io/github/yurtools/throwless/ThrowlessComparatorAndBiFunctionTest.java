@@ -16,9 +16,7 @@ public class ThrowlessComparatorAndBiFunctionTest {
                 if ("bad".equals(a) || "bad".equals(b)) throw new NumberFormatException("nfe");
                 return a.compareTo(b);
             })
-            .onException(cfg -> cfg
-                .map(NumberFormatException.class, ex -> 0)
-            )
+            .onException(NumberFormatException.class, ex -> 0)
             .build();
 
         Assertions.assertEquals(0, cmp.compare("bad", "x"));
@@ -30,11 +28,25 @@ public class ThrowlessComparatorAndBiFunctionTest {
                 if (a == null || b == null) throw new java.io.IOException("io");
                 return a + b;
             })
-            .onException(cfg -> cfg
-                .map(java.io.IOException.class, ex -> "<io>")
-            )
+            .onException(java.io.IOException.class, ex -> "<io>")
             .build();
 
         Assertions.assertEquals("<io>", bf.apply(null, "x"));
+    }
+
+    @Test
+    void biFunctionOnExceptionRun() {
+         BiFunction<String, String, String> bf = biFunction((String a, String b) -> {
+                if (a == null) throw new IllegalArgumentException("a is null");
+                if (b == null) throw new IllegalStateException("b is null");
+                return a + b;
+            })
+            .onExceptionRun(IllegalArgumentException.class, (a, b) -> "NULL_A:" + b)
+            .onExceptionRun(IllegalStateException.class, (a, b) -> a + ":NULL_B")
+            .build();
+
+        Assertions.assertEquals("hello world", bf.apply("hello ", "world")); // normal case
+        Assertions.assertEquals("NULL_A:world", bf.apply(null, "world")); // IllegalArgumentException with parameter reuse
+        Assertions.assertEquals("hello:NULL_B", bf.apply("hello", null)); // IllegalStateException with parameter reuse
     }
 }

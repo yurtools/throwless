@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Assertions;
 import java.io.EOFException;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -18,11 +20,9 @@ public class ThrowlessConsumerTest {
         AtomicReference<String> seen = new AtomicReference<String>();
 
          Consumer<String> c = consumer((String s) -> { throw new FileNotFoundException("missing"); })
-            .onExceptionDo(cfg -> cfg
-                .handle(FileNotFoundException.class, ex -> seen.set("fnf"))
-                .handle(IOException.class, ex -> seen.set("io"))
-                .swallow(FileNotFoundException.class) // swallow only fnf
-            )
+            .handle(FileNotFoundException.class, ex -> seen.set("fnf"))
+            .handle(IOException.class, ex -> seen.set("io"))
+            .swallow(FileNotFoundException.class) // swallow only fnf
             .build();
 
         // should not throw, because FNF is swallowed
@@ -34,9 +34,7 @@ public class ThrowlessConsumerTest {
     void genericHandlerWhenNoTyped() {
         AtomicReference<String> seen = new AtomicReference<String>();
         Consumer<String> c = consumer((String s) -> { throw new IllegalArgumentException("oops"); })
-            .onExceptionDo(cfg -> cfg
-                .handle(t -> seen.set("gen"))
-            )
+            .handle(t -> seen.set("gen"))
             .build();
 
         Assertions.assertDoesNotThrow(() -> {
@@ -48,9 +46,7 @@ public class ThrowlessConsumerTest {
     @Test
     void swallowAllWithEmptyVarargs() {
         Consumer<Object> c = consumer((Object o) -> { throw new Exception("boom"); })
-            .onExceptionDo(cfg -> cfg
-                .swallow() // swallow all exceptions
-            )
+            .swallow() // swallow all exceptions
             .build();
 
         Assertions.assertDoesNotThrow(() -> c.accept("x"));
@@ -59,9 +55,7 @@ public class ThrowlessConsumerTest {
     @Test
     void wrapBeforeRethrowWhenNotSwallowed() {
         Consumer<Object> c = consumer((Object o) -> { throw new EOFException("eof"); })
-            .onExceptionDo(cfg -> cfg
-                .wrap(ex -> new IllegalStateException("wrapped", ex))
-            )
+            .wrapException(ex -> new IllegalStateException("wrapped", ex))
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> c.accept("x"));
@@ -77,10 +71,8 @@ public class ThrowlessConsumerTest {
                 if ("io".equals(o)) throw new IOException("io");
                 else throw new IllegalArgumentException("iae");
             })
-            .onExceptionDo(cfg -> cfg
-                .handle(t -> seen.set("typed-vararg"), IOException.class, IllegalArgumentException.class)
-                .swallow(IOException.class, IllegalArgumentException.class)
-            )
+            .handle(t -> seen.set("typed-vararg"), IOException.class, IllegalArgumentException.class)
+            .swallow(IOException.class, IllegalArgumentException.class)
             .build();
 
         Assertions.assertDoesNotThrow(() -> c.accept("io"));
@@ -88,5 +80,43 @@ public class ThrowlessConsumerTest {
         seen.set(null);
         Assertions.assertDoesNotThrow(() -> c.accept("iae"));
         Assertions.assertEquals("typed-vararg", seen.get());
+    }
+
+    @Test
+    void onExceptionRunWithParameterReuse() {
+        ArrayList<String> logs = new ArrayList<>();
+
+        Consumer<String> logger = consumer((String msg) -> {
+                logs.add("PRIMARY:" + msg);
+                if ("fail".equals(msg)) throw new IOException("write failed");
+            })
+            .onExceptionRun(IOException.class, msg -> {
+                logs.add("BACKUP:" + msg);
+                // Simulate backup logging that doesn't throw
+            })
+            .build();
+
+        // Normal case
+        logger.accept("info");
+        Assertions.assertEquals(Arrays.asList("PRIMARY:info"), logs);
+
+        // Exception case with parameter reuse
+        logs.clear();
+        logger.accept("fail");
+        Assertions.assertEquals(Arrays.asList("PRIMARY:fail", "BACKUP:fail"), logs);
+    }
+
+    @Test
+    void executeAndTypedHandlerChaining() {
+        ArrayList<String> events = new ArrayList<>();
+
+        Consumer<String> c = consumer((String s) -> { throw new IllegalArgumentException("bad input"); })
+            .execute(t -> events.add("execute"))
+            .handle(IllegalArgumentException.class, ex -> events.add("typed-iae"))
+            .handle(t -> events.add("generic"))
+            .build();
+
+        Assertions.assertDoesNotThrow(() -> c.accept("x"));
+        Assertions.assertEquals(Arrays.asList("execute", "typed-iae"), events);
     }
 }

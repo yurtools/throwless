@@ -26,7 +26,7 @@ public class DoubleBuildersSmokeTest {
     @Test
     void supplierUseFallback() {
         DoubleSupplier s = new DoubleSupplierBuilder(() -> { throw new IOException("io"); })
-            .onException(cfg -> cfg.use(3.14))
+            .onExceptionUse(3.14)
             .build();
 
         Assertions.assertEquals(3.14, s.getAsDouble(), 0.0);
@@ -35,7 +35,7 @@ public class DoubleBuildersSmokeTest {
     @Test
     void consumerWrapBeforeRethrow() {
         DoubleConsumer c = new DoubleConsumerBuilder(v -> { throw new IOException("io"); })
-            .onExceptionDo(cfg -> cfg.wrap(ex -> new IllegalStateException("wrapped", ex)))
+            .wrapException(ex -> new IllegalStateException("wrapped", ex))
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> c.accept(1.0));

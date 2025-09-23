@@ -7,12 +7,10 @@ import java.util.function.ToIntFunction;
 import java.util.function.ToLongBiFunction;
 import java.util.function.ToLongFunction;
 import java.util.function.ToDoubleBiFunction;
-import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntBiFunction;
 
 import io.github.yurtools.throwless.primitives.ToNumberFunctionBuilders.ToIntFunctionBuilder;
 import io.github.yurtools.throwless.primitives.ToNumberFunctionBuilders.ToLongFunctionBuilder;
-import io.github.yurtools.throwless.primitives.ToNumberFunctionBuilders.ToDoubleFunctionBuilder;
 import io.github.yurtools.throwless.primitives.ToNumberFunctionBuilders.ToIntBiFunctionBuilder;
 import io.github.yurtools.throwless.primitives.ToNumberFunctionBuilders.ToLongBiFunctionBuilder;
 import io.github.yurtools.throwless.primitives.ToNumberFunctionBuilders.ToDoubleBiFunctionBuilder;
@@ -25,10 +23,8 @@ public class ToNumberFunctionBuildersTest {
             if (s == null) throw new java.lang.NullPointerException("npe");
             return Integer.parseInt(s);
         })
-        .onException(cfg -> cfg
-            .map(NumberFormatException.class, ex -> -1)
-            .map(NullPointerException.class, ex -> 0)
-        )
+        .onException(NumberFormatException.class, ex -> -1)
+        .onException(NullPointerException.class, ex -> 0)
         .build();
 
         Assertions.assertEquals(-1, f.applyAsInt("not-a-number"));
@@ -47,7 +43,7 @@ public class ToNumberFunctionBuildersTest {
     @Test
     void biVariantsWork() {
         ToIntBiFunction<String, String> f1 = new ToIntBiFunctionBuilder<String,String>((a,b) -> { throw new NumberFormatException("nfe"); })
-            .onException(cfg -> cfg.map(NumberFormatException.class, ex -> -7))
+            .onException(NumberFormatException.class, ex -> -7)
             .build();
         ToLongBiFunction<String, String> f2 = new ToLongBiFunctionBuilder<String,String>((a,b) -> { throw new RuntimeException("oops"); })
             .onExceptionDo(t -> 9L)
@@ -59,5 +55,15 @@ public class ToNumberFunctionBuildersTest {
         Assertions.assertEquals(-7, f1.applyAsInt("x","y"));
         Assertions.assertEquals(9L, f2.applyAsLong("x","y"));
         Assertions.assertEquals(-2.5, f3.applyAsDouble("x","y"), 0.0);
+    }
+
+    @Test
+    void toIntFunctionWithConstantFallback() {
+        ToIntFunction<String> f = new ToIntFunctionBuilder<String>(s -> Integer.parseInt(s))
+            .onExceptionUse(-999)
+            .build();
+
+        Assertions.assertEquals(42, f.applyAsInt("42")); // normal case
+        Assertions.assertEquals(-999, f.applyAsInt("not-a-number")); // exception case
     }
 }
