@@ -1,7 +1,3 @@
-Got it. Here’s a **complete `USAGE.MD` file** in proper Markdown syntax, fully aligned with your current codebase and including a **Before vs After** section for maximum clarity.
-
----
-
 ````markdown
 # Throwless – Usage Guide
 
