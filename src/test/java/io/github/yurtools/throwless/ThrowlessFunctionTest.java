@@ -30,7 +30,7 @@ public class ThrowlessFunctionTest {
 
     @Test
     void executeRunsFirstEvenIfItThrows() {
-        ArrayList<String> events = new ArrayList<String>();
+        ArrayList<String> events = new ArrayList<>();
 
          Function<String, String> fn = function((String s) -> { if(true) throw new FileNotFoundException("missing"); return ""; })
             .execute(t -> { events.add("execute"); throw new RuntimeException("boom"); })
