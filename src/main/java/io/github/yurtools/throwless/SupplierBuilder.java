@@ -36,7 +36,7 @@ public final class SupplierBuilder<R> extends BaseReturning<R, SupplierBuilder<R
 
     public Supplier<R> sneaky() { return build(); }
 
-    public final <E extends Throwable> SupplierBuilder<R> onExceptionRun(Class<E> exceptionType, ThrowingSupplier<R> alternativeSupplier) {
+    public <E extends Throwable> SupplierBuilder<R> onExceptionRun(Class<E> exceptionType, ThrowingSupplier<R> alternativeSupplier) {
         Objects.requireNonNull(exceptionType);
         Objects.requireNonNull(alternativeSupplier);
         alternativeSuppliers.put(exceptionType, alternativeSupplier);

@@ -3,6 +3,7 @@ package io.github.yurtools.throwless.primitives;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
 
+import java.io.EOFException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
@@ -14,7 +15,7 @@ public class IntConsumerBuilderTest {
 
     @Test
     void typedHandleAndSelectiveSwallow() {
-        AtomicReference<String> seen = new AtomicReference<String>();
+        AtomicReference<String> seen = new AtomicReference<>();
 
         IntConsumer c = new IntConsumerBuilder(v -> { throw new java.io.FileNotFoundException("fnf"); })
             .handle(java.io.FileNotFoundException.class, ex -> seen.set("fnf"))
@@ -42,7 +43,7 @@ public class IntConsumerBuilderTest {
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> c.accept(1));
-        Assertions.assertTrue(ex.getCause() instanceof java.io.EOFException);
+        Assertions.assertInstanceOf(EOFException.class, ex.getCause());
         Assertions.assertEquals("wrapped", ex.getMessage());
     }
 

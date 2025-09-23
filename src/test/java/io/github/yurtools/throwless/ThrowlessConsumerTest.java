@@ -8,6 +8,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -17,7 +18,7 @@ public class ThrowlessConsumerTest {
 
     @Test
     void typedHandleAndSwallowSelected() {
-        AtomicReference<String> seen = new AtomicReference<String>();
+        AtomicReference<String> seen = new AtomicReference<>();
 
          Consumer<String> c = consumer((String s) -> { throw new FileNotFoundException("missing"); })
             .handle(FileNotFoundException.class, ex -> seen.set("fnf"))
@@ -32,7 +33,7 @@ public class ThrowlessConsumerTest {
 
     @Test
     void genericHandlerWhenNoTyped() {
-        AtomicReference<String> seen = new AtomicReference<String>();
+        AtomicReference<String> seen = new AtomicReference<>();
         Consumer<String> c = consumer((String s) -> { throw new IllegalArgumentException("oops"); })
             .handle(t -> seen.set("gen"))
             .build();
@@ -59,13 +60,13 @@ public class ThrowlessConsumerTest {
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> c.accept("x"));
-        Assertions.assertTrue(ex.getCause() instanceof EOFException);
+        Assertions.assertInstanceOf(EOFException.class, ex.getCause());
         Assertions.assertEquals("wrapped", ex.getMessage());
     }
 
     @Test
     void varargTypedHandleRegistersForMultipleTypes() {
-        AtomicReference<String> seen = new AtomicReference<String>();
+        AtomicReference<String> seen = new AtomicReference<>();
 
         Consumer<Object> c = consumer((Object o) -> {
                 if ("io".equals(o)) throw new IOException("io");
@@ -98,7 +99,7 @@ public class ThrowlessConsumerTest {
 
         // Normal case
         logger.accept("info");
-        Assertions.assertEquals(Arrays.asList("PRIMARY:info"), logs);
+        Assertions.assertEquals(Collections.singletonList("PRIMARY:info"), logs);
 
         // Exception case with parameter reuse
         logs.clear();

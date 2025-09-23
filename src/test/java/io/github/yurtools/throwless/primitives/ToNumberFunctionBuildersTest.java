@@ -59,7 +59,7 @@ public class ToNumberFunctionBuildersTest {
 
     @Test
     void toIntFunctionWithConstantFallback() {
-        ToIntFunction<String> f = new ToIntFunctionBuilder<String>(s -> Integer.parseInt(s))
+        ToIntFunction<String> f = new ToIntFunctionBuilder<String>(Integer::parseInt)
             .onExceptionUse(-999)
             .build();
 

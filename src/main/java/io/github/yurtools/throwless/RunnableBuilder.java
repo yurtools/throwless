@@ -12,7 +12,7 @@ public final class RunnableBuilder extends BaseVoid<RunnableBuilder> {
     RunnableBuilder(ThrowingRunnable r) { this.r = Objects.requireNonNull(r); }
     @Override protected RunnableBuilder self() { return this; }
 
-    public final <E extends Throwable> RunnableBuilder onExceptionRun(Class<E> exceptionType, ThrowingRunnable alternativeRunnable) {
+    public <E extends Throwable> RunnableBuilder onExceptionRun(Class<E> exceptionType, ThrowingRunnable alternativeRunnable) {
         Objects.requireNonNull(exceptionType);
         Objects.requireNonNull(alternativeRunnable);
         alternativeRunnables.put(exceptionType, alternativeRunnable);

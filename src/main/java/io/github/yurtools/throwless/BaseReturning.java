@@ -15,6 +15,7 @@ public abstract class BaseReturning<R, SELF extends BaseReturning<R, SELF>> exte
         addTyped(type, t -> fn.apply(type.cast(t))); return self();
     }
 
+    @SafeVarargs
     public final SELF onException(Function<? super Throwable, ? extends R> fn, Class<? extends Throwable>... types) {
         if (types == null || types.length == 0) setGeneric(fn); 
         else for (Class<? extends Throwable> c : types) addTyped(c, fn); 
@@ -37,6 +38,6 @@ public abstract class BaseReturning<R, SELF extends BaseReturning<R, SELF>> exte
     protected final R orRethrow(Throwable e, Function<? super Throwable, ? extends Throwable> wrapper) {
         if (hasFallback) return fallback;
         Throwable out = (wrapper != null) ? wrapper.apply(e) : e;
-        return Sneaky.<R,RuntimeException>sneakyThrow(out);
+        return Sneaky.sneakyThrow(out);
     }
 }

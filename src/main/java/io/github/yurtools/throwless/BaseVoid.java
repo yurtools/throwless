@@ -15,6 +15,7 @@ public abstract class BaseVoid<SELF extends BaseVoid<SELF>> extends BasePolicy<B
         addTyped(type, t -> { handler.accept(type.cast(t)); return Unit.INSTANCE; }); return self();
     }
 
+    @SafeVarargs
     public final SELF handle(Consumer<? super Throwable> action, Class<? extends Throwable>... types) {
         if (types == null || types.length == 0) setGeneric(t -> { action.accept(t); return Unit.INSTANCE; });
         else for (Class<? extends Throwable> c : types) addTyped(c, t -> { action.accept(t); return Unit.INSTANCE; });
@@ -42,6 +43,6 @@ public abstract class BaseVoid<SELF extends BaseVoid<SELF>> extends BasePolicy<B
         boolean shouldSwallow = swallowAll || swallowTypes.stream().anyMatch(c -> c.isAssignableFrom(e.getClass()));
         if (shouldSwallow) return Unit.INSTANCE;
         Throwable out = (wrapper != null) ? wrapper.apply(e) : e;
-        return Sneaky.<Unit,RuntimeException>sneakyThrow(out);
+        return Sneaky.sneakyThrow(out);
     }
 }

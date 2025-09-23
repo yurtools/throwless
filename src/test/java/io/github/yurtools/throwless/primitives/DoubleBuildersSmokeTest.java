@@ -39,7 +39,7 @@ public class DoubleBuildersSmokeTest {
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> c.accept(1.0));
-        Assertions.assertTrue(ex.getCause() instanceof IOException);
+        Assertions.assertInstanceOf(IOException.class, ex.getCause());
         Assertions.assertEquals("wrapped", ex.getMessage());
     }
 }

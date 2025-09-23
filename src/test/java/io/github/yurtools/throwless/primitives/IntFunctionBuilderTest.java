@@ -14,7 +14,7 @@ public class IntFunctionBuilderTest {
 
     @Test
     void typedMappingBeatsGenericAndExecuteRunsFirst() {
-        ArrayList<String> events = new ArrayList<String>();
+        ArrayList<String> events = new ArrayList<>();
 
         IntFunction<String> f = new IntFunctionBuilder<String>(v -> { throw new java.io.FileNotFoundException("missing"); })
             .execute(t -> events.add("execute"))
@@ -34,13 +34,13 @@ public class IntFunctionBuilderTest {
             .sneaky();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> f.apply(7));
-        Assertions.assertTrue(ex.getCause() instanceof IOException);
+        Assertions.assertInstanceOf(IOException.class, ex.getCause());
         Assertions.assertEquals("wrapped", ex.getMessage());
     }
 
     @Test
     void onExceptionUseWithConstantFallback() {
-        IntFunction<String> f = new IntFunctionBuilder<String>(v -> { 
+        IntFunction<String> f = new IntFunctionBuilder<>(v -> {
             if (v < 0) throw new IllegalArgumentException("negative value");
             return String.valueOf(v);
         })

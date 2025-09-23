@@ -34,7 +34,7 @@ public final class FunctionBuilder<T,R> extends BaseReturning<R, FunctionBuilder
         }; 
     }
 
-    public final <E extends Throwable> FunctionBuilder<T,R> onExceptionRun(Class<E> exceptionType, ThrowingFunction<T,R> alternativeFunction) {
+    public <E extends Throwable> FunctionBuilder<T,R> onExceptionRun(Class<E> exceptionType, ThrowingFunction<T,R> alternativeFunction) {
         Objects.requireNonNull(exceptionType);
         Objects.requireNonNull(alternativeFunction);
         alternativeFunctions.put(exceptionType, alternativeFunction);

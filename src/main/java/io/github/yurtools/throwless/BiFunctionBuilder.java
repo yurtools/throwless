@@ -36,7 +36,7 @@ public final class BiFunctionBuilder<T,U,R> extends BaseReturning<R, BiFunctionB
 
     public BiFunction<T,U,R> sneaky() { return build(); }
 
-    public final <E extends Throwable> BiFunctionBuilder<T,U,R> onExceptionRun(Class<E> exceptionType, ThrowingBiFunction<T,U,R> alternativeFunction) {
+    public <E extends Throwable> BiFunctionBuilder<T,U,R> onExceptionRun(Class<E> exceptionType, ThrowingBiFunction<T,U,R> alternativeFunction) {
         Objects.requireNonNull(exceptionType);
         Objects.requireNonNull(alternativeFunction);
         alternativeFunctions.put(exceptionType, alternativeFunction);

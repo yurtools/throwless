@@ -3,8 +3,10 @@ package io.github.yurtools.throwless;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 
 import static io.github.yurtools.throwless.Throwless.*;
 
@@ -30,7 +32,7 @@ public class ThrowlessRunnableTest {
 
     @Test
     void runnableTypedHandler() {
-        ArrayList<String> events = new ArrayList<String>();
+        ArrayList<String> events = new ArrayList<>();
 
         Runnable r = runnable(() -> { throw new IllegalStateException("ise"); })
             .execute(t -> events.add("execute"))
@@ -43,7 +45,7 @@ public class ThrowlessRunnableTest {
 
     @Test
     void runnableSwallowAll() {
-        ArrayList<String> events = new ArrayList<String>();
+        ArrayList<String> events = new ArrayList<>();
 
         Runnable r = runnable(() -> { if(true) throw new RuntimeException("boom"); events.add("should-not-reach"); })
             .execute(t -> events.add("execute"))
@@ -51,7 +53,7 @@ public class ThrowlessRunnableTest {
             .build();
 
         r.run(); // no exception
-        Assertions.assertEquals(Arrays.asList("execute"), events);
+        Assertions.assertEquals(Collections.singletonList("execute"), events);
     }
 
     @Test
@@ -61,7 +63,7 @@ public class ThrowlessRunnableTest {
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, r::run);
-        Assertions.assertTrue(ex.getCause() instanceof java.io.IOException);
+        Assertions.assertInstanceOf(IOException.class, ex.getCause());
     }
 
     @Test

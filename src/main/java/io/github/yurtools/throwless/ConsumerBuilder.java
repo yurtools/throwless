@@ -36,7 +36,7 @@ public final class ConsumerBuilder<T> extends BaseVoid<ConsumerBuilder<T>> {
         }; 
     }
 
-    public final <E extends Throwable> ConsumerBuilder<T> onExceptionRun(Class<E> exceptionType, ThrowingConsumer<T> alternativeConsumer) {
+    public <E extends Throwable> ConsumerBuilder<T> onExceptionRun(Class<E> exceptionType, ThrowingConsumer<T> alternativeConsumer) {
         Objects.requireNonNull(exceptionType);
         Objects.requireNonNull(alternativeConsumer);
         alternativeConsumers.put(exceptionType, alternativeConsumer);

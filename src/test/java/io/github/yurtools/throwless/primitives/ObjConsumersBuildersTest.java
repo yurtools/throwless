@@ -3,6 +3,7 @@ package io.github.yurtools.throwless.primitives;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
 
+import java.io.EOFException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
@@ -18,7 +19,7 @@ public class ObjConsumersBuildersTest {
 
     @Test
     void objIntTypedHandleAndSwallow() {
-        AtomicReference<String> seen = new AtomicReference<String>();
+        AtomicReference<String> seen = new AtomicReference<>();
         ObjIntConsumer<String> c = new ObjIntConsumerBuilder<String>((s, v) -> { throw new java.lang.IllegalArgumentException("iae"); })
             .handle(IllegalArgumentException.class, ex -> seen.set("iae"))
             .swallow(IllegalArgumentException.class)
@@ -44,7 +45,7 @@ public class ObjConsumersBuildersTest {
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> c.accept("x", 2.0));
-        Assertions.assertTrue(ex.getCause() instanceof java.io.EOFException);
+        Assertions.assertInstanceOf(EOFException.class, ex.getCause());
         Assertions.assertEquals("wrapped", ex.getMessage());
     }
 

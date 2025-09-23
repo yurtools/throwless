@@ -15,7 +15,7 @@ public class ThrowlessFunctionTest {
 
     @Test
     void typedMappingBeatsGeneric() {
-        ArrayList<String> events = new ArrayList<String>();
+        ArrayList<String> events = new ArrayList<>();
 
         Function<String, String> fn = function((String s) -> { if(true) throw new FileNotFoundException("missing"); return ""; })
             .execute(t -> events.add("execute"))
@@ -49,7 +49,7 @@ public class ThrowlessFunctionTest {
             .build();
 
         IllegalStateException ex = Assertions.assertThrows(IllegalStateException.class, () -> fn.apply("x"));
-        Assertions.assertTrue(ex.getCause() instanceof IOException);
+        Assertions.assertInstanceOf(IOException.class, ex.getCause());
         Assertions.assertEquals("wrapped", ex.getMessage());
     }
 
@@ -77,7 +77,7 @@ public class ThrowlessFunctionTest {
             if ("fail".equals(s)) throw new IllegalArgumentException("bad input");
             return s.length();
         })
-        .onExceptionRun(IllegalArgumentException.class, s -> s.hashCode())
+        .onExceptionRun(IllegalArgumentException.class, String::hashCode)
         .onExceptionUse(0)
         .build();
 
