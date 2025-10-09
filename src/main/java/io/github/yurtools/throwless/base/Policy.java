@@ -7,8 +7,8 @@ public interface Policy<R, EXEC, TARGET, SELF extends Policy<R, EXEC, TARGET, SE
     TARGET prepare();
 
     /**
-     * Executed in case of any unrecoverable exception, befoe any other exception handling.
-     * Exceptions covered by recover function are not handled
+     * Executed before any other exception handling.
+     * Including the once covered by recover function
      * All the same parameters as to the original call are passed in. good opportunity to log the parameters
      * @param alt
      * @return

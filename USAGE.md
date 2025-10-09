@@ -1,203 +1,178 @@
-# Throwless – Usage Guide
+# Throwless — Usage Recipes
 
-## Overview
-
-**Throwless** provides a fluent, zero-dependency way to adapt Java’s functional interfaces so they can throw checked exceptions while keeping your stream pipelines, lambdas, and functional code **clean and focused**.
-
-Instead of wrapping lambdas with `try/catch` or throwing `RuntimeException`, Throwless lets you:
-
-- **Wrap** any JDK functional interface (`Function`, `Supplier`, `Runnable`, etc.)
-- **Handle exceptions** with a fluent DSL (typed handlers, fallbacks, swallowing, wrapping)
-- **Provide alternative behavior** per exception type
-- **Preserve performance** on the happy path with minimal overhead
-
----
-
-## Quick Start
+A grab‑bag of realistic snippets that you can paste into tests or production code. All examples assume the following import:
 
 ```java
-import static io.github.yurtools.throwless.Throwless.*;
-
-var safeFn = function(MyService::riskyCall)
-        .onExceptionSet("fallback")
-        .sneaky(); // or build()
-
-String result = safeFn.apply("input");
-````
-
----
-
-## Before vs After
-
-```java
-// Before: noisy try/catch everywhere
-Stream.of("a.txt", "b.txt")
-    .map(path -> {
-        try { return Files.readString(Path.of(path)); }
-        catch (IOException e) { return ""; }
-    })
-    .forEach(System.out::println);
-
-// After: clean, reusable Throwless adapter
-var safeRead = function(path -> Files.readString(Path.of(path)))
-      .onExceptionUse("")
-      .sneaky();
-
-Stream.of("a.txt", "b.txt")
-    .map(safeRead)
-    .forEach(System.out::println);
+import static java.util.stream.Collectors.toList;
 ```
 
----
+## Streams
 
-## Factories
-
-Throwless provides builders for all major JDK functional interfaces.
-Each builder adapts a `Throwing*` interface and adds exception handling DSL.
+### 1) Map with fallback on parse errors
 
 ```java
-// Reference-typed
-Function<T,R>         function(ThrowingFunction<T,R>)
-BiFunction<T,U,R>     biFunction(ThrowingBiFunction<T,U,R>)
-Supplier<R>           supplier(ThrowingSupplier<R>)
-Predicate<T>          predicate(ThrowingPredicate<T>)
-Consumer<T>           consumer(ThrowingConsumer<T>)
-BiConsumer<T,U>       biConsumer(ThrowingBiConsumer<T,U>)
-UnaryOperator<T>      unaryOperator(ThrowingUnaryOperator<T>)
-BinaryOperator<T>     binaryOperator(ThrowingBinaryOperator<T>)
-Runnable              runnable(ThrowingRunnable)
-Comparator<T>         comparator(ThrowingComparator<T>)
-
-// Reference → primitive outputs
-ToIntFunction<T>      toIntFunction(ThrowingToIntFunction<T>)
-ToLongFunction<T>     toLongFunction(ThrowingToLongFunction<T>)
-ToDoubleFunction<T>   toDoubleFunction(ThrowingToDoubleFunction<T>)
-ToIntBiFunction<T,U>  toIntBiFunction(ThrowingToIntBiFunction<T,U>)
-ToLongBiFunction<T,U> toLongBiFunction(ThrowingToLongBiFunction<T,U>)
-ToDoubleBiFunction<T,U> toDoubleBiFunction(ThrowingToDoubleBiFunction<T,U>)
-
-// Primitive inputs: builders exist for Int*, Long*, Double* variants and ObjInt/ObjLong/ObjDouble consumers
+List<Integer> ints = Stream.of("1", "x", "3", "")
+    .map(s ->
+        Throwless.value(() -> Integer.parseInt(s))
+                 .recover(() -> -1, NumberFormatException.class)
+                 .catchException(Throwable::printStackTrace)
+                 .buildd()
+    )
+    .collect(toList());
+// [1, -1, 3, -1]
 ```
 
-All `Throwing*` interfaces live in `io.github.yurtools.throwless.base.Throwing`.
-
----
-
-## Exception Handling DSL
-
-All builders support fluent exception handling before `build()` or `sneaky()`:
-
-### For Returning Builders (e.g., Function, Supplier)
+### 2) Remove only if predicate succeeds; on error keep the element
 
 ```java
-.onException(Class<X>, e -> fallbackValue)    // typed fallback
-.onException(fn, Class1.class, Class2.class)  // multiple types
-.onExceptionDo(e -> fallbackValue)            // generic fallback
-.onExceptionUse(fallbackValue)                // constant fallback
-.wrapException(e -> new MyCustomException(e)) // wrap before rethrow
-.execute(e -> metrics.log(e))                 // global hook
+List<String> xs = new ArrayList<>(List.of("ok", "err", "fine"));
+
+Predicate<String> p = s ->
+    Throwless.value(() -> {
+                if ("err".equals(s)) throw new IOException();
+                return s.length() <= 2;
+            })
+            .recover(() -> false, IOException.class)   // error ⇒ keep
+            .catchException(Throwable::printStackTrace)
+            .buildd();
+
+xs.removeIf(p);
+// => ["err", "fine"]
 ```
 
-### For Void Builders (e.g., Runnable, Consumer)
+### 3) Comparator with throwing key extractor
 
 ```java
-.handle(Class<X>, e -> log(e))     // typed handler
-.handle(e -> log(e), ...)          // multiple types
-.onException(e -> log(e))          // generic handler
-.swallow(IOException.class)        // swallow exceptions silently
-.wrapException(e -> transform(e))  // wrap before rethrow
-.execute(e -> metrics.log(e))      // global hook
+List<String> xs = new ArrayList<>(List.of("aa","b","ccc","boom"));
+Function<String, Integer> key = s ->
+    Throwless.value(() -> {
+                if ("boom".equals(s)) throw new IOException();
+                return s.length();
+            })
+            .recover(() -> Integer.MAX_VALUE, IOException.class)
+            .catchException(Throwable::printStackTrace)
+            .buildd();
+
+xs.sort(Comparator.comparing(key));
+// => [b, aa, ccc, boom]
 ```
 
----
-
-## Alternative Behavior per Exception Type
-
-Some builders (e.g., `FunctionBuilder`, `SupplierBuilder`, `RunnableBuilder`) support **alternative lambdas** for specific exceptions:
+### 4) Primitive IntStream with arithmetic fallback
 
 ```java
-var safe = function(this::riskyCall)
-      .onExceptionRun(IOException.class, t -> "fallback from IO")
-      .onExceptionUse("default") // fallback if all else fails
-      .sneaky();
+int[] out = IntStream.of(10, 0, 5)
+    .map(x ->
+        Throwless.value(() -> 100 / x)
+                 .recover(() -> -1, ArithmeticException.class)
+                 .catchException(Throwable::printStackTrace)
+                 .buildd()
+    )
+    .toArray();
+// => [10, -1, 20]
 ```
 
-This allows different behavior depending on the exception thrown.
-
----
-
-## Examples
-
-### 1. Streams with flatMap
+## Optionals
 
 ```java
-var lines = function(Files::lines)
-      .onExceptionUse(Stream.<String>of()) // empty stream on failure
-      .sneaky();
-
-Stream.of(path1, path2)
-      .flatMap(lines)
-      .forEach(System.out::println);
+String got = Optional.<String>empty().orElseGet(
+    () -> Throwless.value(() -> { throw new IOException(); })
+                   .recover(() -> "ok", IOException.class)
+                   .catchException(Throwable::printStackTrace)
+                   .buildd()
+);
+// => "ok"
 ```
 
-### 2. Runnable with logging + swallow
+## Executors & Concurrency
+
+### 1) Runnable in a Thread (recover and continue)
 
 ```java
-var task = runnable(this::mightThrow)
-      .handle(e -> metrics.count("job.error"))
-      .swallow(RuntimeException.class)
-      .sneaky();
+AtomicInteger steps = new AtomicInteger();
+Runnable r = () -> {
+    Throwless.run(() -> {
+                steps.incrementAndGet();
+                throw new IOException("boom");
+            })
+            .recover(IOException.class)                // swallow
+            .catchException(Throwable::printStackTrace)
+            .buildd();
+    steps.incrementAndGet(); // continues
+};
+new Thread(r, "throwless").start();
 ```
 
-### 3. Function with typed fallback
+### 2) Callable with fallback result
 
 ```java
-var safeLen = function(String::length)
-      .onExceptionUse(0)
-      .sneaky();
+Callable<String> c = () ->
+    Throwless.value(() -> { throw new IOException(); })
+             .recover(() -> "fallback", IOException.class)
+             .catchException(Throwable::printStackTrace)
+             .buildd();
+
+String result = Executors.newSingleThreadExecutor().submit(c).get();
+// => "fallback"
 ```
 
-### 4. Alternative behavior
+### 3) ScheduledExecutorService (fixed‑rate Runnable)
 
 ```java
-var safeFn = function(this::riskyCall)
-      .onExceptionRun(FileNotFoundException.class, t -> "file missing")
-      .onExceptionUse("default")
-      .sneaky();
+ScheduledExecutorService ses = Executors.newSingleThreadScheduledExecutor();
+Runnable task = () ->
+    Throwless.run(this::tick)               // some void method that may throw
+             .recover(IOException.class)    // keep the schedule alive
+             .catchException(Throwable::printStackTrace)
+             .buildd();
+ses.scheduleAtFixedRate(task, 0, 1, TimeUnit.SECONDS);
 ```
 
----
-
-## Ordering & Specificity
-
-When exceptions occur:
-
-1. `execute()` hook runs first if registered.
-2. Most specific typed handler or alternative lambda wins (shortest class hierarchy distance).
-3. If no typed match, generic handler/fallback is used.
-4. If none match:
-
-    * Returning builders → rethrow (wrapped if configured)
-    * Void builders → swallowed if configured, otherwise rethrow
-
----
-
-## Design Guarantees
-
-* **Zero dependencies** – plain JDK only
-* **Deterministic** exception matching by class distance + registration order
-* **Thread-safety** – built lambdas are thread-safe; builders are not
-* **Performance** – no overhead on the happy path; linear scan only when exception occurs
-
----
-
-## Throwing Interfaces
-
-All throwing counterparts are defined in `io.github.yurtools.throwless.base.Throwing` and mirror the JDK interfaces:
+### 4) CompletableFuture
 
 ```java
-@FunctionalInterface interface ThrowingFunction<T,R> { R apply(T t) throws Exception; }
-@FunctionalInterface interface ThrowingSupplier<R>   { R get() throws Exception; }
-@FunctionalInterface interface ThrowingRunnable      { void run() throws Exception; }
-...
+CompletableFuture<Integer> cf =
+    CompletableFuture.supplyAsync(() ->
+        Throwless.value(() -> mightThrowAndReturn())
+                 .recover(() -> -1, SomeCheckedException.class)
+                 .catchException(Throwable::printStackTrace)
+                 .buildd()
+    );
 ```
+
+## Consumers (void bodies)
+
+Use `run(...)` inside the body you pass to `forEach`, etc.
+
+```java
+List<String> src = List.of("a", null, "b");
+StringBuilder sb = new StringBuilder();
+
+src.forEach(x ->
+    Throwless.run(() -> {
+                if (x == null) throw new IOException();
+                sb.append(x);
+            })
+            .recover(IOException.class)                // swallow
+            .catchException(Throwable::printStackTrace)
+            .buildd()
+);
+```
+
+## Contract checks (tests)
+
+**Recovered error** (handled by `recover/ignore`):  
+- `beforeCatch` does **not** run (by design).  
+- `catchException` **does** run.
+
+**Unhandled error** (no matching recovery):  
+- `beforeCatch` **does** run.  
+- `catchException` **does** run.  
+- Error is rethrown (wrapped if needed).
+
+Consider adding `onFinally(...)` (always) or `onUnhandled(...)` (propagating only) as future extensions if you need finer control.
+
+## Tips
+
+- Put **more specific** exception classes first if you chain multiple `recover(...)` calls.
+- Keep builders inside lambdas; they’re not thread‑safe.
+- Prefer logging (`catchException`) over `printStackTrace` in production.
