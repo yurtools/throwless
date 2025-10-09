@@ -40,7 +40,7 @@ abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET
     }
 
     @Override
-    public SELF doFinally(EXEC alt) {
+    public SELF onFinally(EXEC alt) {
         this.onCompletion = alt;
         return self();
     }
@@ -150,4 +150,6 @@ abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET
     }
 
     protected abstract R unit();
+    protected abstract TARGET prepare();
+
 }

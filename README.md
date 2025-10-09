@@ -1,31 +1,25 @@
 # Throwless
 
-Tiny, zero‑magic helpers that let you pass **throwing lambdas** into places that expect standard JDK functional interfaces — with a fluent DSL for **recovery**, **ignoring**, and **observability**.
+Fluent, lightweight helpers to run **throwing lambdas** where JDK functional interfaces are expected — with explicit policies for **recovery**, **observation**, **wrapping**, and **finally**.
 
-> Works great in `Stream`/`Optional`/`CompletableFuture`/executors, plus `Runnable`/`Callable`, predicates, comparators, and primitive streams.
+Works seamlessly in `Stream`/`Optional`/executors/`CompletableFuture`, `Runnable`/`Callable`, comparators, predicates, and primitive streams.
 
 ---
 
-## Why Throwless?
+## Why
 
-Java’s standard functional interfaces don’t allow checked exceptions. People usually work around this by:
-
-- wrapping everything in `try/catch` blocks inside lambdas (noisy), or
-- converting to unchecked exceptions (surprising), or
-- writing ad‑hoc functional wrappers (inconsistent).
-
-**Throwless** gives you a **clear, composable** way to declare what to do on failure **right where you write the lambda** — recover a value, ignore, log, and move on.
+JDK `Function`/`Supplier`/`Runnable` don’t allow checked exceptions. The result is noisy `try/catch` inside lambdas or ad‑hoc wrappers. **Throwless** provides a tiny, composable DSL to express failure policy **at the call site**.
 
 ```java
-var xs = Stream.of("1", "x", "3", "")
+var xs = Stream.of("1","x","3","")
     .map(s ->
         Throwless.value(() -> Integer.parseInt(s))
                  .recover(() -> -1, NumberFormatException.class) // fallback
                  .catchException(Throwable::printStackTrace)     // observe
-                 .buildd()
+                 .build()
     )
     .toList();
-// => [1, -1, 3, -1]
+// [1, -1, 3, -1]
 ```
 
 ---
@@ -33,117 +27,178 @@ var xs = Stream.of("1", "x", "3", "")
 ## Coordinates
 
 ```xml
-<!-- Maven -->
+<!-- Maven (placeholder until published) -->
 <dependency>
-  <groupId>org.yf.tools.throwless</groupId>
+  <groupId>io.github.yurtools</groupId>
   <artifactId>throwless</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```
-
 ```kts
 // Gradle (Kotlin DSL)
-implementation("org.yf.tools.throwless:throwless:0.1.0")
+implementation("io.github.yurtools:throwless:0.1.0")
 ```
-
-Java 8+ compatible.
-
-> Group/artifact/version are placeholders—update to your published values when ready.
+Java 8+.
 
 ---
 
-## Quick Start
+## Core API
 
-### Value‑returning code
+Two entry points:
 
-Use `Throwless.value(...)` when your lambda returns a value (e.g., `Function`, `Supplier`, `Predicate`, comparator key extractors).
+- **Value mode** — return a value:
+  ```java
+  R r = Throwless.value(() -> compute())   // `ThrowingSupplier<R>`
+                 .recover(() -> fallback, IOException.class)
+                 .catchException(log::warn)               // typed or untyped
+                 .mapException(t -> new MyWrap(t))        // only for UNHANDLED exceptions
+                 .beforeCatch(() -> audit("about to throw")) // runs on any exception (handled or not)
+                 .doFinally(() -> span.end())             // always
+                 .build();                                // executes
+  ```
 
-```java
-Function<String, Integer> safeParse = s ->
-    Throwless.value(() -> Integer.parseInt(s))
-             .recover(() -> -1, NumberFormatException.class)
-             .catchException(e -> log.warn("parse failed: {}", s, e))
-             .buildd();
-```
+- **Void mode** — perform side effects:
+  ```java
+  Throwless.run(() -> doIo())               // `ThrowingRunner` (void)
+           .ignore(IOException.class)       // swallow specific exceptions
+           .catchException(log::warn)       // typed or untyped
+           .beforeCatch(() -> counter.incrementAndGet())
+           .doFinally(timer::stop)
+           .build();                        // executes
+  ```
 
-### Void code
+### Method reference
 
-Use `Throwless.run(...)` for void work (e.g., `Runnable`, `Consumer` bodies).
+| Method | Value mode | Void mode | Effect |
+|---|---|---|---|
+| `beforeCatch(EXEC)` | ✅ | ✅ | Runs when an exception occurs **including those that will be recovered/ignored**. Use for parameter logging/metrics. |
+| `recover(EXEC, Class... types)` | ✅ (fallback supplier) | ✅ (no-op action; or use `ignore`) | Handles matching exceptions and **prevents propagation**. |
+| `ignore(Class... types)` | — | ✅ | Swallow matching exceptions (alias for `recover` in void mode). |
+| `catchException(Consumer<? super Throwable>, Class... types)` | ✅ | ✅ | Observe exceptions (typed or all). Exception is rethrown **unless** recovered/ignored. |
+| `mapException(Function<Throwable, Throwable>)` | ✅ | ✅ | Replace the exception **only if it would propagate** (i.e., after no recovery matched). Recovery matching is done on the **original** exception. |
+| `doFinally(EXEC)` | ✅ | ✅ | Always runs (success, recovered, or unhandled). |
+| `build()` | ✅ returns `R` | ✅ returns `void` | Executes the policy. |
+| `prepare()` | ✅ returns `Supplier<R>` | ✅ returns `Runnable` | Builds a JDK FI for later use. |
 
-```java
-Runnable task =
-    () -> Throwless.run(() -> doIoThatMayThrow())
-                   .recover(IOException.class)     // swallow specific exceptions
-                   .catchException(log::warn)      // observe
-                   .buildd();
-new Thread(task).start();
-```
-
----
-
-## Core DSL
-
-Both `value(...)` and `run(...)` return a builder exposing the same knobs:
-
-- `beforeCatch(Runnable)` — **runs only for non‑handled exceptions** (see semantics below).
-- `recover(Supplier<T> fallback, Class<? extends Throwable>... types)` — **handle** matching exceptions by returning a fallback *value* (value‑mode only).
-- `recover(Class<? extends Throwable>... types)` — **handle** matching exceptions by **swallowing** them (void‑mode).
-- `ignore(Class<? extends Throwable>... types)` — synonym for `recover(...)` with a no‑op (void‑mode) or `null` fallback (value‑mode), if you expose it.
-- `catchException(Consumer<Throwable>)` — observe/log any exception **that occurs** (handled or not).  
-- `buildd()` — executes and yields the value (value‑mode) or completes (void‑mode).
-
-### Semantics (contract)
-
-Throwless intentionally separates **observation** from **propagation** and **recovery**:
-
-| Path | Exception? | `beforeCatch` | `recover/ignore` | `catchException` | Result |
-|------|------------|---------------|------------------|------------------|--------|
-| Success | No | — | — | — | Value/void |
-| **Recovered** | Yes (matches a configured `recover/ignore`) | **No** | **Yes** | **Yes** | Fallback/continue |
-| **Unhandled** | Yes (no match) | **Yes** | No | **Yes** | Rethrow (wrapped if needed) |
-
-Rationale:
-- `catchException` is your **telemetry tap** (fires on *any* exception).  
-- `beforeCatch` is a **pre‑throw hook** that runs **only** when the exception is going to propagate (not recovered/ignored).
-
-> If you prefer `beforeCatch` to run *always on error*, add an alias like `onException(...)` and wire it to the same hook; the rest of the DSL stays unchanged.
+> `EXEC` is `Supplier<R>` in value mode and `Runnable` in void mode.
 
 ---
 
 ## Interop Examples
 
-- Streams (`map`, `filter`, `forEach`, primitive streams)
-- Collections (`removeIf`, `sort(Comparator)`)
-- Optional (`orElseGet`)
-- Executors (`Thread`, `ExecutorService`, `ScheduledExecutorService`)
-- CompletableFuture (`supplyAsync`, `thenApply`, `thenAccept`)
-- Comparators (`Comparator.comparing(keyExtractor)`)
+### Streams
 
-See **[USAGE.md](./USAGE.md)** for copy‑paste recipes.
+**Map with fallback:**
+```java
+List<Integer> ints = Stream.of("1","x","3","")
+    .map(s -> Throwless.value(() -> Integer.parseInt(s))
+                        .recover(() -> -1, NumberFormatException.class)
+                        .catchException(Throwable::printStackTrace)
+                        .build())
+    .toList();
+```
+
+**Keep on predicate error:**
+```java
+var xs = new ArrayList<>(List.of("ok","err","fine"));
+Predicate<String> p = s -> Throwless.value(() -> {
+                                if ("err".equals(s)) throw new IOException();
+                                return s.length() <= 2;
+                            })
+                            .recover(() -> false, IOException.class) // error ⇒ keep
+                            .catchException(Throwable::printStackTrace)
+                            .build();
+xs.removeIf(p); // ["err","fine"]
+```
+
+**Comparator with throwing key extractor:**
+```java
+Function<String,Integer> key = s -> Throwless.value(() -> {
+                                    if ("boom".equals(s)) throw new IOException();
+                                    return s.length();
+                                })
+                                .recover(() -> Integer.MAX_VALUE, IOException.class)
+                                .catchException(Throwable::printStackTrace)
+                                .build();
+xs.sort(Comparator.comparing(key));
+```
+
+**Primitive stream with arithmetic recovery:**
+```java
+int[] out = IntStream.of(10,0,5)
+    .map(x -> Throwless.value(() -> 100 / x)
+                        .recover(() -> -1, ArithmeticException.class)
+                        .build())
+    .toArray(); // [10, -1, 20]
+```
+
+### Optionals
+
+```java
+String v = Optional.<String>empty().orElseGet(
+    () -> Throwless.value(() -> { throw new IOException(); })
+                   .recover(() -> "ok", IOException.class)
+                   .build()
+);
+```
+
+### Executors & Futures
+
+**Runnable in a thread:**
+```java
+Runnable r = () -> Throwless.run(() -> {
+                        // body
+                        throw new IOException("boom");
+                    })
+                    .ignore(IOException.class)         // or .recover(IOException.class)
+                    .catchException(Throwable::printStackTrace)
+                    .doFinally(() -> metrics.inc("runnable.done"))
+                    .build();
+new Thread(r).start();
+```
+
+**Callable with fallback:**
+```java
+Callable<String> c = () -> Throwless.value(() -> risky())
+                                   .recover(() -> "fallback", IOException.class)
+                                   .build();
+String got = Executors.newSingleThreadExecutor().submit(c).get();
+```
+
+**CompletableFuture supplier:**
+```java
+CompletableFuture<Integer> cf = CompletableFuture.supplyAsync(
+    () -> Throwless.value(this::compute).recover(() -> -1, SomeChecked.class).build()
+);
+```
 
 ---
 
-## Thread‑safety & performance
+## Semantics
 
-- Builders are short‑lived and not thread‑safe; capture them inside the lambda as shown.
-- Overhead is a couple of method calls around your try/catch; practically negligible in typical stream/IO scenarios.
-- No synchronization on the happy path; matching recovery types uses simple `instanceof` checks.
+**Event matrix**
+
+| Outcome | Exception? | beforeCatch | recover/ignore | catchException | mapException | doFinally |
+|---|---|---|---|---|---|---|
+| Success | No | — | — | — | — | ✅ |
+| Recovered | Yes | ✅ | ✅ |  —  | — (not used) | ✅ |
+| Unhandled | Yes | ✅ | — | ✅ (typed or untyped) | ✅ (wraps before throw) | ✅ |
+
+Notes:
+-  Sneaky rethrow of unhandled exceptions. Any exception that isn’t handled by recover(...)/ignore(...) is rethrown using a sneaky throw (no throws clause required). This preserves the original stack trace and lets you mapException(...) to a checked type if you want stronger typing for callers. Because the rethrow is sneaky, callers outside the lambda can still catch that checked exception normally—even though the functional signature doesn’t declare it. Note that mapException(...) runs only for unhandled exceptions and does not affect which recover(...) rules match.
+- `beforeCatch` fires for **any** exception, including ones that will be recovered.
+- `mapException` only affects **unhandled** exceptions; it does not change recovery matching.
+- `catchException` can be typed: `catchException(handler, IOException.class, TimeoutException.class)`.
 
 ---
 
-## FAQ
+## Performance & Thread-safety
 
-**Why not just throw unchecked?**  
-You lose intent and force callers to guess whether an exception was considered normal. Throwless makes the handling **explicit** at the call site.
-
-**Can I chain multiple `recover(...)`?**  
-Yes; the first matching one wins. Put more specific exception classes first.
-
-**How do I ensure cleanup?**  
-Add your own `try-with-resources` or expose an `always(Runnable)`/`onFinally(Runnable)` hook in the DSL.
+- Builders are not thread-safe; keep them inside the lambdas that use them.
+- Overhead is minimal (a thin try/catch with small maps for handlers).
 
 ---
 
 ## License
 
-MIT. See `LICENSE`.
+MIT.

@@ -4,8 +4,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public interface Policy<R, EXEC, TARGET, SELF extends Policy<R, EXEC, TARGET, SELF>> {
-    TARGET prepare();
-
     /**
      * Executed before any other exception handling.
      * Including the once covered by recover function
@@ -28,7 +26,7 @@ public interface Policy<R, EXEC, TARGET, SELF extends Policy<R, EXEC, TARGET, SE
      * @param alt
      * @return
      */
-    SELF doFinally(EXEC alt);
+    SELF onFinally(EXEC alt);
 
     /**
      * Provides a function that is going to be executed with the same parameters

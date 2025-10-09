@@ -1,178 +1,93 @@
-# Throwless — Usage Recipes
+# Throwless — Usage
 
-A grab‑bag of realistic snippets that you can paste into tests or production code. All examples assume the following import:
-
-```java
-import static java.util.stream.Collectors.toList;
-```
+Short, practical recipes aligned with the actual API.
 
 ## Streams
 
-### 1) Map with fallback on parse errors
-
+### Map with fallback
 ```java
-List<Integer> ints = Stream.of("1", "x", "3", "")
-    .map(s ->
-        Throwless.value(() -> Integer.parseInt(s))
-                 .recover(() -> -1, NumberFormatException.class)
-                 .catchException(Throwable::printStackTrace)
-                 .buildd()
-    )
-    .collect(toList());
-// [1, -1, 3, -1]
+List<Integer> ints = Stream.of("1","x","3","")
+    .map(s -> Throwless.value(() -> Integer.parseInt(s))
+                        .recover(() -> -1, NumberFormatException.class)
+                        .catchException(Throwable::printStackTrace)
+                        .build())
+    .toList();
 ```
 
-### 2) Remove only if predicate succeeds; on error keep the element
-
+### Keep on predicate error
 ```java
-List<String> xs = new ArrayList<>(List.of("ok", "err", "fine"));
-
-Predicate<String> p = s ->
-    Throwless.value(() -> {
-                if ("err".equals(s)) throw new IOException();
-                return s.length() <= 2;
-            })
-            .recover(() -> false, IOException.class)   // error ⇒ keep
-            .catchException(Throwable::printStackTrace)
-            .buildd();
-
-xs.removeIf(p);
-// => ["err", "fine"]
+var xs = new ArrayList<>(List.of("ok","err","fine"));
+Predicate<String> p = s -> Throwless.value(() -> {
+                                if ("err".equals(s)) throw new IOException();
+                                return s.length() <= 2;
+                            })
+                            .recover(() -> false, IOException.class)
+                            .catchException(Throwable::printStackTrace)
+                            .build();
+xs.removeIf(p); // ["err","fine"]
 ```
 
-### 3) Comparator with throwing key extractor
-
+### Comparator with throwing key extractor
 ```java
-List<String> xs = new ArrayList<>(List.of("aa","b","ccc","boom"));
-Function<String, Integer> key = s ->
-    Throwless.value(() -> {
-                if ("boom".equals(s)) throw new IOException();
-                return s.length();
-            })
-            .recover(() -> Integer.MAX_VALUE, IOException.class)
-            .catchException(Throwable::printStackTrace)
-            .buildd();
-
+Function<String,Integer> key = s -> Throwless.value(() -> {
+                                    if ("boom".equals(s)) throw new IOException();
+                                    return s.length();
+                                })
+                                .recover(() -> Integer.MAX_VALUE, IOException.class)
+                                .catchException(Throwable::printStackTrace)
+                                .build();
 xs.sort(Comparator.comparing(key));
-// => [b, aa, ccc, boom]
 ```
 
-### 4) Primitive IntStream with arithmetic fallback
+## Executors
 
+### Runnable (void) — swallow specific error and always finalize
 ```java
-int[] out = IntStream.of(10, 0, 5)
-    .map(x ->
-        Throwless.value(() -> 100 / x)
-                 .recover(() -> -1, ArithmeticException.class)
-                 .catchException(Throwable::printStackTrace)
-                 .buildd()
-    )
-    .toArray();
-// => [10, -1, 20]
+Runnable r = () -> Throwless.run(() -> {
+                        // work
+                        throw new IOException();
+                    })
+                    .ignore(IOException.class)        // or .recover(IOException.class)
+                    .catchException(Throwable::printStackTrace)
+                    .doFinally(() -> metrics.inc("done"))
+                    .build();
+new Thread(r).start();
+```
+
+### Callable — fallback value
+```java
+Callable<String> c = () -> Throwless.value(() -> dangerous())
+                                   .recover(() -> "fallback", IOException.class)
+                                   .build();
 ```
 
 ## Optionals
 
 ```java
-String got = Optional.<String>empty().orElseGet(
-    () -> Throwless.value(() -> { throw new IOException(); })
-                   .recover(() -> "ok", IOException.class)
-                   .catchException(Throwable::printStackTrace)
-                   .buildd()
-);
-// => "ok"
-```
-
-## Executors & Concurrency
-
-### 1) Runnable in a Thread (recover and continue)
-
-```java
-AtomicInteger steps = new AtomicInteger();
-Runnable r = () -> {
-    Throwless.run(() -> {
-                steps.incrementAndGet();
-                throw new IOException("boom");
-            })
-            .recover(IOException.class)                // swallow
-            .catchException(Throwable::printStackTrace)
-            .buildd();
-    steps.incrementAndGet(); // continues
-};
-new Thread(r, "throwless").start();
-```
-
-### 2) Callable with fallback result
-
-```java
-Callable<String> c = () ->
-    Throwless.value(() -> { throw new IOException(); })
-             .recover(() -> "fallback", IOException.class)
-             .catchException(Throwable::printStackTrace)
-             .buildd();
-
-String result = Executors.newSingleThreadExecutor().submit(c).get();
-// => "fallback"
-```
-
-### 3) ScheduledExecutorService (fixed‑rate Runnable)
-
-```java
-ScheduledExecutorService ses = Executors.newSingleThreadScheduledExecutor();
-Runnable task = () ->
-    Throwless.run(this::tick)               // some void method that may throw
-             .recover(IOException.class)    // keep the schedule alive
-             .catchException(Throwable::printStackTrace)
-             .buildd();
-ses.scheduleAtFixedRate(task, 0, 1, TimeUnit.SECONDS);
-```
-
-### 4) CompletableFuture
-
-```java
-CompletableFuture<Integer> cf =
-    CompletableFuture.supplyAsync(() ->
-        Throwless.value(() -> mightThrowAndReturn())
-                 .recover(() -> -1, SomeCheckedException.class)
-                 .catchException(Throwable::printStackTrace)
-                 .buildd()
-    );
-```
-
-## Consumers (void bodies)
-
-Use `run(...)` inside the body you pass to `forEach`, etc.
-
-```java
-List<String> src = List.of("a", null, "b");
-StringBuilder sb = new StringBuilder();
-
-src.forEach(x ->
-    Throwless.run(() -> {
-                if (x == null) throw new IOException();
-                sb.append(x);
-            })
-            .recover(IOException.class)                // swallow
-            .catchException(Throwable::printStackTrace)
-            .buildd()
+String v = Optional.<String>empty().orElseGet(
+    () -> Throwless.value(() -> open())
+                   .recover(() -> "N/A", IOException.class)
+                   .build()
 );
 ```
 
-## Contract checks (tests)
+## Propagation with wrapping
 
-**Recovered error** (handled by `recover/ignore`):  
-- `beforeCatch` does **not** run (by design).  
-- `catchException` **does** run.
+```java
+Throwless.value(() -> risky())
+         .catchException(log::error)              // observe
+         .mapException(t -> new IllegalStateException("context", t)) // only if unhandled
+         .build(); // may throw wrapped exception
+```
+Sneaky rethrow of unhandled exceptions. Any exception that isn’t handled by recover(...)/ignore(...) is rethrown using a sneaky throw (no throws clause required). This preserves the original stack trace and lets you mapException(...) to a checked type if you want stronger typing for callers. Because the rethrow is sneaky, callers outside the lambda can still catch that checked exception normally—even though the functional signature doesn’t declare it. Note that mapException(...) runs only for unhandled exceptions and does not affect which recover(...) rules match.
 
-**Unhandled error** (no matching recovery):  
-- `beforeCatch` **does** run.  
-- `catchException` **does** run.  
-- Error is rethrown (wrapped if needed).
+## Preparing JDK functional interfaces
 
-Consider adding `onFinally(...)` (always) or `onUnhandled(...)` (propagating only) as future extensions if you need finer control.
+```java
+Supplier<String> sup = Throwless.value(this::fetch).recover(() -> "x", IOException.class).prepare();
+Runnable run = Throwless.run(this::tick).ignore(IOException.class).prepare();
+```
 
-## Tips
-
-- Put **more specific** exception classes first if you chain multiple `recover(...)` calls.
-- Keep builders inside lambdas; they’re not thread‑safe.
-- Prefer logging (`catchException`) over `printStackTrace` in production.
+Tips:
+- Place more specific exception classes first if you add multiple `recover(...)` calls.
+- Prefer typed `catchException(handler, IOException.class)` when you care about certain kinds of failures.
