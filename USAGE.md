@@ -19,8 +19,8 @@ Instead of wrapping lambdas with `try/catch` or throwing `RuntimeException`, Thr
 import static io.github.yurtools.throwless.Throwless.*;
 
 var safeFn = function(MyService::riskyCall)
-      .onExceptionUse("fallback")
-      .sneaky(); // or build()
+        .onExceptionSet("fallback")
+        .sneaky(); // or build()
 
 String result = safeFn.apply("input");
 ````
@@ -79,7 +79,7 @@ ToDoubleBiFunction<T,U> toDoubleBiFunction(ThrowingToDoubleBiFunction<T,U>)
 // Primitive inputs: builders exist for Int*, Long*, Double* variants and ObjInt/ObjLong/ObjDouble consumers
 ```
 
-All `Throwing*` interfaces live in `io.github.yurtools.throwless.Throwing`.
+All `Throwing*` interfaces live in `io.github.yurtools.throwless.base.Throwing`.
 
 ---
 
@@ -193,7 +193,7 @@ When exceptions occur:
 
 ## Throwing Interfaces
 
-All throwing counterparts are defined in `io.github.yurtools.throwless.Throwing` and mirror the JDK interfaces:
+All throwing counterparts are defined in `io.github.yurtools.throwless.base.Throwing` and mirror the JDK interfaces:
 
 ```java
 @FunctionalInterface interface ThrowingFunction<T,R> { R apply(T t) throws Exception; }

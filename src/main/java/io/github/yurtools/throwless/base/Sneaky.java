@@ -1,5 +1,4 @@
-package io.github.yurtools.throwless;
-
+package io.github.yurtools.throwless.base;
 final class Sneaky {
     private Sneaky() {}
     @SuppressWarnings("unchecked")
