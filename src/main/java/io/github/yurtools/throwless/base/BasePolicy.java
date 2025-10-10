@@ -1,7 +1,8 @@
 package io.github.yurtools.throwless.base;
 
 import java.util.*;
-import java.util.function.*;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET, SELF>> implements Policy<R, EXEC, TARGET, SELF> {
 

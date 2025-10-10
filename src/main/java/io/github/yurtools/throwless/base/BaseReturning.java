@@ -1,6 +1,6 @@
 package io.github.yurtools.throwless.base;
 
-import java.util.function.*;
+import java.util.function.Supplier;
 
 public class BaseReturning<R> extends BasePolicy<R, BaseReturning.ThrowingSupplier<R>, Supplier<R>, BaseReturning<R>> implements ReturningPolicy<R, BaseReturning.ThrowingSupplier<R>, Supplier<R>, BaseReturning<R>> {
 

@@ -1,7 +1,5 @@
 package io.github.yurtools.throwless.base;
 
-import java.util.function.Function;
-
 /** Throwing functional interfaces used by the Option-B builders. */
 public final class Throwing {
     private Throwing() {}
