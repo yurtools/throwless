@@ -11,6 +11,4 @@ public class Throwless {
     public static BaseVoid run(BaseVoid.ThrowingRunner r){
         return new BaseVoid(r);
     }
-
-
 }
