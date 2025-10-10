@@ -27,8 +27,8 @@ public class VoidTest {
         AtomicInteger doFinally = new AtomicInteger(0);
 
 
-        TestException ex = assertThrows(TestException.class,()-> steps
-                .forEach(s -> run(()->{s.getFunction().apply(s); valid.getAndIncrement();})
+        TestException ex = assertThrows(TestException.class,()->
+                steps.forEach(s -> run(()->{s.getFunction().get(); valid.getAndIncrement();})
                         .recover(recovered::getAndIncrement, NullPointerException.class)
                         .ignore(RuntimeException.class)
                         .beforeCatch(exceptions::incrementAndGet)
@@ -47,22 +47,22 @@ public class VoidTest {
     }
 
     private static class TestException extends RuntimeException{ TestException(Throwable e){ super(e);}};
-    private interface ThrowingFunction<T,R,E extends Throwable>{ R apply(T t) throws E;}
+    private interface ThrowingSupier<R,E extends Throwable>{ R get() throws E;}
 
     private enum Step{
-        RuntimeException(x->{throw new RuntimeException();}),
-        NullPointerException(x->{throw new NullPointerException();}),
-        Exception(x->{throw new Exception();}),
-        IOException(x->{throw new IOException();}),
-        Normal (x-> 1);
+        RuntimeException(()->{throw new RuntimeException();}),
+        NullPointerException(()->{throw new NullPointerException();}),
+        Exception(()->{throw new Exception();}),
+        IOException(()->{throw new IOException();}),
+        Normal (()-> 1);
 
-        private final ThrowingFunction<?,?,?> s;
-        <T,R,E extends Throwable> Step(ThrowingFunction<T,R, E> s){
+        private final ThrowingSupier<?,?> s;
+        <R,E extends Throwable> Step(ThrowingSupier<R, E> s){
             this.s = s;
         }
 
-        <T, R, E extends RuntimeException> ThrowingFunction<T,R, E> getFunction(){
-            return (ThrowingFunction<T,R, E>) s;
+        <R, E extends RuntimeException> ThrowingSupier<R, E> getFunction(){
+            return (ThrowingSupier<R, E>) s;
         }
     }
 
