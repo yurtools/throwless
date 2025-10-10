@@ -4,7 +4,7 @@ import io.github.yurtools.throwless.base.BaseReturning;
 import io.github.yurtools.throwless.base.BaseVoid;
 
 public class Throwless {
-    public static <R> BaseReturning<R> value(BaseReturning.ThrowingSupplier<R> r){
+    public static <R> BaseReturning<R> supply(BaseReturning.ThrowingSupplier<R> r){
         return new BaseReturning<>(r);
     }
 

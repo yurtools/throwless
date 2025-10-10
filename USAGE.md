@@ -7,7 +7,7 @@ Short, practical recipes aligned with the actual API.
 ### Map with fallback
 ```java
 List<Integer> ints = Stream.of("1","x","3","")
-    .map(s -> Throwless.value(() -> Integer.parseInt(s))
+    .map(s -> Throwless.supply(() -> Integer.parseInt(s))
                         .recover(() -> -1, NumberFormatException.class)
                         .catchException(Throwable::printStackTrace)
                         .build())
@@ -17,7 +17,7 @@ List<Integer> ints = Stream.of("1","x","3","")
 ### Keep on predicate error
 ```java
 var xs = new ArrayList<>(List.of("ok","err","fine"));
-Predicate<String> p = s -> Throwless.value(() -> {
+Predicate<String> p = s -> Throwless.supply(() -> {
                                 if ("err".equals(s)) throw new IOException();
                                 return s.length() <= 2;
                             })
@@ -29,7 +29,7 @@ xs.removeIf(p); // ["err","fine"]
 
 ### Comparator with throwing key extractor
 ```java
-Function<String,Integer> key = s -> Throwless.value(() -> {
+Function<String,Integer> key = s -> Throwless.supply(() -> {
                                     if ("boom".equals(s)) throw new IOException();
                                     return s.length();
                                 })
@@ -56,7 +56,7 @@ new Thread(r).start();
 
 ### Callable — fallback value
 ```java
-Callable<String> c = () -> Throwless.value(() -> dangerous())
+Callable<String> c = () -> Throwless.supply(() -> dangerous())
                                    .recover(() -> "fallback", IOException.class)
                                    .build();
 ```
@@ -65,7 +65,7 @@ Callable<String> c = () -> Throwless.value(() -> dangerous())
 
 ```java
 String v = Optional.<String>empty().orElseGet(
-    () -> Throwless.value(() -> open())
+    () -> Throwless.supply(() -> open())
                    .recover(() -> "N/A", IOException.class)
                    .build()
 );
@@ -74,7 +74,7 @@ String v = Optional.<String>empty().orElseGet(
 ## Propagation with wrapping
 
 ```java
-Throwless.value(() -> risky())
+Throwless.supply(() -> risky())
          .catchException(log::error)              // observe
          .mapException(t -> new IllegalStateException("context", t)) // only if unhandled
          .build(); // may throw wrapped exception
@@ -84,7 +84,7 @@ Sneaky rethrow of unhandled exceptions. Any exception that isn’t handled by re
 ## Preparing JDK functional interfaces
 
 ```java
-Supplier<String> sup = Throwless.value(this::fetch).recover(() -> "x", IOException.class).prepare();
+Supplier<String> sup = Throwless.supply(this::fetch).recover(() -> "x", IOException.class).prepare();
 Runnable run = Throwless.run(this::tick).ignore(IOException.class).prepare();
 ```
 

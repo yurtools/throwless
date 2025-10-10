@@ -13,7 +13,7 @@ JDK `Function`/`Supplier`/`Runnable` don’t allow checked exceptions. The resul
 ```java
 var xs = Stream.of("1","x","3","")
     .map(s ->
-        Throwless.value(() -> Integer.parseInt(s))
+        Throwless.supply(() -> Integer.parseInt(s))
                  .recover(() -> -1, NumberFormatException.class) // fallback
                  .catchException(Throwable::printStackTrace)     // observe
                  .build()
@@ -48,7 +48,7 @@ Two entry points:
 
 - **Value mode** — return a value:
   ```java
-  R r = Throwless.value(() -> compute())   // `ThrowingSupplier<R>`
+  R r = Throwless.supply(() -> compute())   // `ThrowingSupplier<R>`
                  .recover(() -> fallback, IOException.class)
                  .catchException(log::warn)               // typed or untyped
                  .mapException(t -> new MyWrap(t))        // only for UNHANDLED exceptions
@@ -90,7 +90,7 @@ Two entry points:
 **Map with fallback:**
 ```java
 List<Integer> ints = Stream.of("1","x","3","")
-    .map(s -> Throwless.value(() -> Integer.parseInt(s))
+    .map(s -> Throwless.supply(() -> Integer.parseInt(s))
                         .recover(() -> -1, NumberFormatException.class)
                         .catchException(Throwable::printStackTrace)
                         .build())
@@ -100,7 +100,7 @@ List<Integer> ints = Stream.of("1","x","3","")
 **Keep on predicate error:**
 ```java
 var xs = new ArrayList<>(List.of("ok","err","fine"));
-Predicate<String> p = s -> Throwless.value(() -> {
+Predicate<String> p = s -> Throwless.supply(() -> {
                                 if ("err".equals(s)) throw new IOException();
                                 return s.length() <= 2;
                             })
@@ -112,7 +112,7 @@ xs.removeIf(p); // ["err","fine"]
 
 **Comparator with throwing key extractor:**
 ```java
-Function<String,Integer> key = s -> Throwless.value(() -> {
+Function<String,Integer> key = s -> Throwless.supply(() -> {
                                     if ("boom".equals(s)) throw new IOException();
                                     return s.length();
                                 })
@@ -125,7 +125,7 @@ xs.sort(Comparator.comparing(key));
 **Primitive stream with arithmetic recovery:**
 ```java
 int[] out = IntStream.of(10,0,5)
-    .map(x -> Throwless.value(() -> 100 / x)
+    .map(x -> Throwless.supply(() -> 100 / x)
                         .recover(() -> -1, ArithmeticException.class)
                         .build())
     .toArray(); // [10, -1, 20]
@@ -135,7 +135,7 @@ int[] out = IntStream.of(10,0,5)
 
 ```java
 String v = Optional.<String>empty().orElseGet(
-    () -> Throwless.value(() -> { throw new IOException(); })
+    () -> Throwless.supply(() -> { throw new IOException(); })
                    .recover(() -> "ok", IOException.class)
                    .build()
 );
@@ -158,7 +158,7 @@ new Thread(r).start();
 
 **Callable with fallback:**
 ```java
-Callable<String> c = () -> Throwless.value(() -> risky())
+Callable<String> c = () -> Throwless.supply(() -> risky())
                                    .recover(() -> "fallback", IOException.class)
                                    .build();
 String got = Executors.newSingleThreadExecutor().submit(c).get();
@@ -167,7 +167,7 @@ String got = Executors.newSingleThreadExecutor().submit(c).get();
 **CompletableFuture supplier:**
 ```java
 CompletableFuture<Integer> cf = CompletableFuture.supplyAsync(
-    () -> Throwless.value(this::compute).recover(() -> -1, SomeChecked.class).build()
+    () -> Throwless.supply(this::compute).recover(() -> -1, SomeChecked.class).build()
 );
 ```
 

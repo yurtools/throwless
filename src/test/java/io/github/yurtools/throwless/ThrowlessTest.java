@@ -24,7 +24,7 @@ class ThrowlessInteropTest {
         List<Integer> out =
                 Stream.of(null, "1", "3", "")
                         .map(s ->
-                                Throwless.value(() -> Integer.parseInt(s))
+                                Throwless.supply(() -> Integer.parseInt(s))
                                         .beforeCatch(() -> { /* metrics */ return null; })
                                         .recover(() -> -1, NumberFormatException.class)
                                         .catchException(Throwable::printStackTrace)
@@ -77,7 +77,7 @@ class ThrowlessInteropTest {
         ExecutorService es = Executors.newSingleThreadExecutor();
         try {
             Callable<String> c = () ->
-                    Throwless.value(() -> { if(true)throw new IOException("nope"); return "";})
+                    Throwless.supply(() -> { if(true)throw new IOException("nope"); return "";})
                             .beforeCatch(() -> { return null; })
                             .recover(() -> "fallback", IOException.class)
                             .catchException(Throwable::printStackTrace)
@@ -97,7 +97,7 @@ class ThrowlessInteropTest {
     void supplier_in_optional_orElseGet_uses_recovery() {
         String s = Optional.<String>empty()
                 .orElseGet(() ->
-                        Throwless.value(() -> {  if(true)throw new IOException(); return "";})
+                        Throwless.supply(() -> {  if(true)throw new IOException(); return "";})
                                 .beforeCatch(() -> { /* log */ return null; })
                                 .recover(() -> "ok", IOException.class)
                                 .catchException(Throwable::printStackTrace)
@@ -139,7 +139,7 @@ class ThrowlessInteropTest {
         AtomicInteger caught = new AtomicInteger();
 
         Predicate<String> p = s ->
-                Throwless.value(() -> {
+                Throwless.supply(() -> {
                             if ("err".equals(s)) throw new IOException();
                             return s.length() <= 2;
                         })
@@ -160,7 +160,7 @@ class ThrowlessInteropTest {
         List<String> xs = new ArrayList<>(List.of("aa", "b", "ccc", "boom"));
 
         Function<String, Integer> safeKey = s ->
-                Throwless.value(() -> {
+                Throwless.supply(() -> {
                             if ("boom".equals(s)) throw new IOException();
                             return s.length();
                         })
@@ -179,7 +179,7 @@ class ThrowlessInteropTest {
     void intstream_map_recovers_from_ArithmeticException() {
         int[] out = IntStream.of(10, 0, 5)
                 .map(x ->
-                        Throwless.value(() -> 100 / x)
+                        Throwless.supply(() -> 100 / x)
                                 .recover(() -> -1, ArithmeticException.class)
                                 .catchException(Throwable::printStackTrace)
                                 .build()
