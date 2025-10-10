@@ -8,8 +8,9 @@ Works seamlessly in `Stream`/`Optional`/executors/`CompletableFuture`, `Runnable
 
 ## Why
 
-JDK `Function`/`Supplier`/`Runnable` don’t allow checked exceptions. The result is noisy `try/catch` inside lambdas or ad‑hoc wrappers. **Throwless** provides a tiny, composable DSL to express failure policy **at the call site**.
+JDK `Function`/`Supplier`/`Runnable` don’t allow checked exceptions. Nor it allows you to handle it outside of lambda code. The result is noisy `try/catch` inside lambdas or ad‑hoc wrappers. **Throwless** provides a tiny, composable DSL to express failure policy **at the call site**.
 
+Simple example:
 ```java
 var xs = Stream.of("1","x","3","")
     .map(s ->
@@ -38,7 +39,81 @@ var xs = Stream.of("1","x","3","")
 // Gradle (Kotlin DSL)
 implementation("io.github.yurtools:throwless:0.1.2")
 ```
-Java 8+.
+---
+
+# Benefits
+
+Let's say we need to go through a file name list and create a map with file sizes. We will put -1 for non-existing files and -2 for the files with invalid name. And other exceptions we just rethrow.
+
+Here is what a plain try/catch  implementation looks like:
+  ```java
+Map<String, Long> collect = files.stream().collect(Collectors.toMap(
+    s -> s,
+    s -> {
+        try {
+            return Files.size(Paths.get(s));
+        } catch (NoSuchFileException e) {
+            exceptions.set(true);
+            missingFiles.add(s);
+            return -1L; // missing
+        } catch (InvalidPathException e) {
+            exceptions.set(true);
+            badFileName.add(s);
+            return -2L; // bad name
+        } catch (Exception e) {
+            exceptions.set(true);
+            throw new RuntimeException(e); // propagate as unchecked
+        } finally {
+            handledFiles.incrementAndGet();
+        }
+    }
+));
+
+  ```
+
+This is the implementation using Throwless:
+  ```java
+Map<String, Long> collect = files.stream().collect(Collectors.toMap(
+        s -> s,
+        s -> supply(() -> Files.size(Paths.get(s)))
+                .recover(() -> { missingFiles.add(s);  return -1L; }, NoSuchFileException.class)
+                .recover(() -> { badFileName.add(s);   return -2L; }, InvalidPathException.class)
+                .beforeCatch(t -> exceptions.set(true))     // observe any exception
+                .mapException(RuntimeException::new)        // propagate others as unchecked
+                .onFinally(handledFiles::incrementAndGet)   // always
+                .build()
+));
+  ```
+
+Also throwless would allow you to use a checked exception and handle it outside of lambda code:
+
+  ```java
+public static class ApplicationException extends Exception {
+    public ApplicationException(Throwable e) { super(e); }
+}
+
+public Map<String, Long> readAll() throws ApplicationException {
+    return files.stream().collect(Collectors.toMap(
+            s -> s,
+            s -> supply(() -> Files.size(Paths.get(s)))
+                    .recover(() -> { missingFiles.add(s);  return -1L; }, NoSuchFileException.class)
+                    .recover(() -> { badFileName.add(s);   return -2L; }, InvalidPathException.class)
+                    .beforeCatch(t -> exceptions.set(true))
+                    .mapException(ApplicationException::new)       
+                    .onFinally(handledFiles::incrementAndGet)
+                    .build()
+    ));
+}
+
+// Elsewhere:
+try {
+    var m = readAll();
+} catch (ApplicationException e) {
+    //handle exception
+}
+
+  ```
+
 
 ---
 
@@ -49,7 +124,7 @@ Two entry points:
 - **Value mode** — return a value:
   ```java
   R r = Throwless.supply(() -> compute())   // `ThrowingSupplier<R>`
-                 .recover(() -> fallback, IOException.class)
+                 .recover(() -> fallback, IOException.class) //typed or untiped exception
                  .catchException(log::warn)               // typed or untyped
                  .mapException(t -> new MyWrap(t))        // only for UNHANDLED exceptions
                  .beforeCatch(t -> audit("about to throw")) // runs on any exception (handled or not)

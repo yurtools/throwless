@@ -75,7 +75,7 @@ public class VoidTest {
 
         Stream.of("1","2", String.valueOf(Long.MAX_VALUE),"AAA",null).map(
                 s->supply(()->Integer.parseInt(s))
-                        .recover(()->0, NumberFormatException.class)
+                        .recover(()->{return 0;}, NumberFormatException.class)
                         .beforeCatch(e->err.add(s))
                         .build()
         ).forEach(System.out::println);
