@@ -7,14 +7,13 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Paths;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static io.github.yurtools.throwless.Throwless.supply;
 
 public class ReturnTest {
@@ -47,10 +46,6 @@ public class ReturnTest {
                         handledFiles.incrementAndGet();
                     }}));
 
-        System.out.println(collect);
-        System.out.println(badFileName);
-        System.out.println(missingFiles);
-
     }
 
     @Test
@@ -73,17 +68,26 @@ public class ReturnTest {
         Map<String, Long> collect =  files.stream().collect(Collectors.toMap(
                 s -> s,
                 s -> supply(() -> Files.size(Paths.get(s)))
-//                        .recover(() -> { missingFiles.add(s);  return -1L; }, NoSuchFileException.class)
-//                        .recover(() -> { badFileName.add(s); return -2L;}, InvalidPathException.class)
+                        .recover(() -> { missingFiles.add(s);  return -1L; }, NoSuchFileException.class)
+                        .recover(() -> { badFileName.add(s); return -2L;}, InvalidPathException.class)
                         .beforeCatch((t) -> exceptions.set(true))
                         .mapException(ApplicationException::new)
                         .onFinally(handledFiles::incrementAndGet)
                         .build()));
 
-        System.out.println(collect);
-        System.out.println(badFileName);
-        System.out.println(missingFiles);
     }
 
+    @Test
+    void testInt(){
+        var xs = Stream.of("1","x","3","")
+                .map(s ->
+                        Throwless.supply(() -> Integer.parseInt(s))
+                                .recover(() -> -1, NumberFormatException.class) // fallback
+                                .catchException(Throwable::printStackTrace)     // observe
+                                .build()
+                )
+                .collect(Collectors.toList());
+        assertEquals(Arrays.asList(1,-1,3,-1), xs);
+    }
 
 }
