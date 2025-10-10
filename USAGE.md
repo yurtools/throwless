@@ -80,14 +80,3 @@ Throwless.supply(() -> risky())
          .build(); // may throw wrapped exception
 ```
 Sneaky rethrow of unhandled exceptions. Any exception that isn’t handled by recover(...)/ignore(...) is rethrown using a sneaky throw (no throws clause required). This preserves the original stack trace and lets you mapException(...) to a checked type if you want stronger typing for callers. Because the rethrow is sneaky, callers outside the lambda can still catch that checked exception normally—even though the functional signature doesn’t declare it. Note that mapException(...) runs only for unhandled exceptions and does not affect which recover(...) rules match.
-
-## Preparing JDK functional interfaces
-
-```java
-Supplier<String> sup = Throwless.supply(this::fetch).recover(() -> "x", IOException.class).prepare();
-Runnable run = Throwless.run(this::tick).ignore(IOException.class).prepare();
-```
-
-Tips:
-- Place more specific exception classes first if you add multiple `recover(...)` calls.
-- Prefer typed `catchException(handler, IOException.class)` when you care about certain kinds of failures.
