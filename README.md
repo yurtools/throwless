@@ -31,7 +31,7 @@ var xs = Stream.of("1","x","3","")
 <dependency>
   <groupId>io.github.yurtools</groupId>
   <artifactId>throwless</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 ```kts
