@@ -19,7 +19,7 @@ public interface Policy<R, EXEC, TARGET, SELF extends Policy<R, EXEC, TARGET, SE
      * @param alt  expected to be an implementation of some functional interface
      * @return builder
      */
-    SELF beforeCatch(EXEC alt);
+    SELF beforeCatch(Consumer<? super Throwable> alt);
 
     /**
      * Allows wrapping any exception into some other exception type
@@ -34,7 +34,7 @@ public interface Policy<R, EXEC, TARGET, SELF extends Policy<R, EXEC, TARGET, SE
      * @param alt implementation of some functional interface
      * @return builder
      */
-    SELF onFinally(EXEC alt);
+    SELF onFinally(Runnable alt);
 
     /**
      * Provides a function that is going to be executed with the same parameters

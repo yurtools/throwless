@@ -3,10 +3,13 @@ package io.github.yurtools.throwless;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static io.github.yurtools.throwless.Throwless.run;
+import static io.github.yurtools.throwless.Throwless.supply;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class VoidTest {
@@ -31,7 +34,7 @@ public class VoidTest {
                 steps.forEach(s -> run(()->{s.getFunction().get(); valid.getAndIncrement();})
                         .recover(recovered::getAndIncrement, NullPointerException.class)
                         .ignore(RuntimeException.class)
-                        .beforeCatch(exceptions::incrementAndGet)
+                        .beforeCatch(t->exceptions.incrementAndGet())
                         .onFinally(doFinally::incrementAndGet)
                         .mapException(TestException::new)
                         .build()
@@ -64,6 +67,22 @@ public class VoidTest {
         <R, E extends RuntimeException> ThrowingSupier<R, E> getFunction(){
             return (ThrowingSupier<R, E>) s;
         }
+    }
+
+    @Test
+    void testIntegers(){
+        List<String> err = new ArrayList<>();
+
+        Stream.of("1","2", String.valueOf(Long.MAX_VALUE),"AAA",null).map(
+                s->supply(()->Integer.parseInt(s))
+                        .recover(()->0, NumberFormatException.class)
+                        .beforeCatch(e->err.add(s))
+                        .build()
+        ).forEach(System.out::println);
+
+        err.forEach(System.out::println);
+
+
     }
 
 

@@ -1,14 +1,15 @@
 package io.github.yurtools.throwless.base;
 
 import java.util.*;
+import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET, SELF>> implements Policy<R, EXEC, TARGET, SELF> {
 
     private final EXEC exec;
-    private EXEC beforeCatch = null;
-    private EXEC onCompletion = null;
+    private Consumer<? super Throwable> beforeCatch = null;
+    private Runnable onCompletion = null;
     private final Map<Class<? extends Throwable>, EXEC> alternatives = new HashMap<>();
 
     private Function<? super Throwable, ? extends Throwable> wrapper;
@@ -27,7 +28,7 @@ abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET
     };
 
     @Override
-    public SELF beforeCatch(EXEC alt) {
+    public SELF beforeCatch(Consumer<? super Throwable> alt) {
         this.beforeCatch = alt;
         return self();
     }
@@ -41,7 +42,7 @@ abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET
     }
 
     @Override
-    public SELF onFinally(EXEC alt) {
+    public SELF onFinally(Runnable alt) {
         this.onCompletion = alt;
         return self();
     }
@@ -70,7 +71,7 @@ abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET
         return around.call(attempt);
     }
 
-    protected final <F> Around<F> around(F primary, Map<Class<? extends Throwable>, F> recoveries, F beforeException, F doFinally) {
+    protected final <F> Around<F> around(F primary, Map<Class<? extends Throwable>, F> recoveries, Consumer<? super Throwable> beforeException, Runnable doFinally) {
         Objects.requireNonNull(primary);
         final Map<Class<? extends Throwable>, F> alts = (recoveries == null) ? Map.of() : Map.copyOf(recoveries);
         return new Around<>() {
@@ -80,7 +81,7 @@ abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET
                         return attempt.call(primary);
                     } catch (Throwable e) {
                         if(beforeException != null){
-                            try { attempt.call(beforeException);}catch (Throwable t) {
+                            try {beforeException.accept(e);}catch (Throwable t) {
                                 handle(t);
                             }
                         }
@@ -99,7 +100,7 @@ abstract class BasePolicy<R,EXEC, TARGET, SELF extends BasePolicy<R,EXEC, TARGET
                 }
                 finally{
                     if(onCompletion != null){
-                        try { attempt.call(doFinally);}catch (Throwable t) {
+                        try { doFinally.run();}catch (Throwable t) {
                             handle(t);
                         }
                     }

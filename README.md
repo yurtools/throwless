@@ -52,7 +52,7 @@ Two entry points:
                  .recover(() -> fallback, IOException.class)
                  .catchException(log::warn)               // typed or untyped
                  .mapException(t -> new MyWrap(t))        // only for UNHANDLED exceptions
-                 .beforeCatch(() -> audit("about to throw")) // runs on any exception (handled or not)
+                 .beforeCatch(t -> audit("about to throw")) // runs on any exception (handled or not)
                  .doFinally(() -> span.end())             // always
                  .build();                                // executes
   ```
@@ -62,7 +62,7 @@ Two entry points:
   Throwless.run(() -> doIo())               // `ThrowingRunner` (void)
            .ignore(IOException.class)       // swallow specific exceptions
            .catchException(log::warn)       // typed or untyped
-           .beforeCatch(() -> counter.incrementAndGet())
+           .beforeCatch(t -> counter.incrementAndGet())
            .doFinally(timer::stop)
            .build();                        // executes
   ```

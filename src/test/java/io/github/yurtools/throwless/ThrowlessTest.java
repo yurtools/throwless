@@ -25,7 +25,7 @@ class ThrowlessInteropTest {
                 Stream.of(null, "1", "3", "")
                         .map(s ->
                                 Throwless.supply(() -> Integer.parseInt(s))
-                                        .beforeCatch(() -> { /* metrics */ return null; })
+                                        .beforeCatch(t -> { /* metrics */ })
                                         .recover(() -> -1, NumberFormatException.class)
                                         .catchException(Throwable::printStackTrace)
                                         .build()
@@ -50,7 +50,7 @@ class ThrowlessInteropTest {
                         sideFx.incrementAndGet();
                         throw new IOException("boom");
                     })
-                    .beforeCatch(before::incrementAndGet)     // Runnable hook for run(...)
+                    .beforeCatch(t->before.incrementAndGet())     // Runnable hook for run(...)
                     .ignore(IOException.class)                // swallow for Runnable
                     .catchException(e -> caught.incrementAndGet())
                     .build();
@@ -78,7 +78,7 @@ class ThrowlessInteropTest {
         try {
             Callable<String> c = () ->
                     Throwless.supply(() -> { if(true)throw new IOException("nope"); return "";})
-                            .beforeCatch(() -> { return null; })
+                            .beforeCatch(t -> {})
                             .recover(() -> "fallback", IOException.class)
                             .catchException(Throwable::printStackTrace)
                             .build();
@@ -98,7 +98,7 @@ class ThrowlessInteropTest {
         String s = Optional.<String>empty()
                 .orElseGet(() ->
                         Throwless.supply(() -> {  if(true)throw new IOException(); return "";})
-                                .beforeCatch(() -> { /* log */ return null; })
+                                .beforeCatch(t -> { /* log */})
                                 .recover(() -> "ok", IOException.class)
                                 .catchException(Throwable::printStackTrace)
                                 .build()
