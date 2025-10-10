@@ -69,16 +69,15 @@ Two entry points:
 
 ### Method reference
 
-| Method | Value mode | Void mode | Effect |
-|---|---|---|---|
-| `beforeCatch(EXEC)` | ✅ | ✅ | Runs when an exception occurs **including those that will be recovered/ignored**. Use for parameter logging/metrics. |
-| `recover(EXEC, Class... types)` | ✅ (fallback supplier) | ✅ (no-op action; or use `ignore`) | Handles matching exceptions and **prevents propagation**. |
-| `ignore(Class... types)` | — | ✅ | Swallow matching exceptions (alias for `recover` in void mode). |
-| `catchException(Consumer<? super Throwable>, Class... types)` | ✅ | ✅ | Observe exceptions (typed or all). Exception is rethrown **unless** recovered/ignored. |
+| Method | Value mode | Void mode | Effect                                                                                                                                           |
+|---|---|---|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| `beforeCatch(EXEC)` | ✅ | ✅ | Runs when an exception occurs **including those that will be recovered/ignored**. Use for parameter logging/metrics.                             |
+| `recover(EXEC, Class... types)` | ✅ (fallback supplier) | ✅ (no-op action; or use `ignore`) | Handles matching exceptions and **prevents propagation**.                                                                                        |
+| `ignore(Class... types)` | — | ✅ | Swallow matching exceptions (alias for `recover` in void mode).                                                                                  |
+| `catchException(Consumer<? super Throwable>, Class... types)` | ✅ | ✅ | Observe exceptions (typed or all). Exception is rethrown after handling.                                                                         |
 | `mapException(Function<Throwable, Throwable>)` | ✅ | ✅ | Replace the exception **only if it would propagate** (i.e., after no recovery matched). Recovery matching is done on the **original** exception. |
-| `doFinally(EXEC)` | ✅ | ✅ | Always runs (success, recovered, or unhandled). |
-| `build()` | ✅ returns `R` | ✅ returns `void` | Executes the policy. |
-| `prepare()` | ✅ returns `Supplier<R>` | ✅ returns `Runnable` | Builds a JDK FI for later use. |
+| `doFinally(EXEC)` | ✅ | ✅ | Always runs (success, recovered, or unhandled).                                                                                                  |
+| `build()` | ✅ returns `R` | ✅ returns `void` | Executes the policy.                                                                                                                             |
 
 > `EXEC` is `Supplier<R>` in value mode and `Runnable` in void mode.
 
