@@ -36,7 +36,7 @@ var xs = Stream.of("1","x","3","")
 ```
 ```kts
 // Gradle (Kotlin DSL)
-implementation("io.github.yurtools:throwless:0.1.0")
+implementation("io.github.yurtools:throwless:0.1.2")
 ```
 Java 8+.
 
